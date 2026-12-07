@@ -1,0 +1,15 @@
+{
+  "logsTitle": "系统日志",
+  "logsDescription": "后端实时日志流(planner / worker / 数据库 / 流量 …)",
+  "logsFilterPlaceholder": "过滤(文本 / tag)…",
+  "logsLevelAll": "全部",
+  "logsPaused": "已暂停",
+  "logsPause": "暂停",
+  "logsClear": "清空",
+  "logsStatsLines": "{{count}} 行",
+  "logsStatsWarnings": "{{count}} 警告",
+  "logsStatsErrors": "{{count}} 错误",
+  "logsLoading": "加载中…",
+  "logsLoadOlder": "加载更早日志",
+  "logsEmpty": "暂无日志。"
+}

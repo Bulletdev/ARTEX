@@ -3,6 +3,7 @@
 import { useEffect, useRef } from "react";
 
 import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
+import { useTranslation } from "react-i18next";
 
 import { Button } from "@/components/ui/button";
 import { Pagination, PaginationContent, PaginationEllipsis, PaginationItem } from "@/components/ui/pagination";
@@ -44,6 +45,7 @@ export function TablePagination({
   const to = Math.min(safePage * pageSize, total);
   const onPageChangeRef = useRef(onPageChange);
   onPageChangeRef.current = onPageChange;
+  const { t } = useTranslation("common");
 
   useEffect(() => {
     if (page !== safePage) onPageChangeRef.current(safePage);
@@ -64,13 +66,13 @@ export function TablePagination({
             ))}
           </SelectContent>
         </Select>
-        <span>条/页</span>
+        <span>{t("perPage")}</span>
         {total > 0 ? (
           <span className="tabular-nums">
-            {from}–{to} / 共 {total} 条
+            {t("paginationRange", { from, to, total })}
           </span>
         ) : (
-          <span>共 0 条</span>
+          <span>{t("paginationEmpty")}</span>
         )}
       </div>
 
@@ -83,7 +85,7 @@ export function TablePagination({
                 size="icon-sm"
                 disabled={safePage === 1}
                 onClick={() => onPageChange(safePage - 1)}
-                aria-label="上一页"
+                aria-label={t("previousPage")}
               >
                 <ChevronLeftIcon className="size-4" />
               </Button>
@@ -112,7 +114,7 @@ export function TablePagination({
                 size="icon-sm"
                 disabled={safePage === totalPages}
                 onClick={() => onPageChange(safePage + 1)}
-                aria-label="下一页"
+                aria-label={t("nextPage")}
               >
                 <ChevronRightIcon className="size-4" />
               </Button>

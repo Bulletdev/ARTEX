@@ -4,6 +4,7 @@ import * as React from "react";
 
 import Link from "next/link";
 
+import { useTranslation } from "react-i18next";
 import { ArrowUpCircleIcon } from "lucide-react";
 
 import { api } from "@/lib/api";
@@ -20,6 +21,7 @@ import { api } from "@/lib/api";
  */
 export function UpdateBadge() {
   const [latest, setLatest] = React.useState("");
+  const { t } = useTranslation("sidebar");
 
   React.useEffect(() => {
     let alive = true;
@@ -42,7 +44,7 @@ export function UpdateBadge() {
   return (
     <Link
       href="/system/settings"
-      title={`发现新版本 ${latest}，点击前往更新`}
+      title={t("newVersionAvailable", { version: latest })}
       className="inline-flex items-center gap-1.5 rounded-full bg-primary px-2.5 py-1 font-medium text-primary-foreground text-xs transition-opacity hover:opacity-90"
     >
       {/* 呼吸点：顶栏元素很多，纯文字容易被忽略，动效让它一眼可见。 */}
@@ -51,8 +53,8 @@ export function UpdateBadge() {
         <span className="relative inline-flex size-1.5 rounded-full bg-primary-foreground" />
       </span>
       <ArrowUpCircleIcon className="size-3.5" />
-      <span className="hidden sm:inline">新版本 {latest}</span>
-      <span className="sm:hidden">新版本</span>
+      <span className="hidden sm:inline">{t("newVersionShort", { version: latest })}</span>
+      <span className="sm:hidden">{t("newVersionLabel")}</span>
     </Link>
   );
 }

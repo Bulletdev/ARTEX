@@ -1,0 +1,15 @@
+{
+  "logsTitle": "System Logs",
+  "logsDescription": "Real-time backend log stream (planner / worker / database / traffic ...)",
+  "logsFilterPlaceholder": "Filter (text / tag)...",
+  "logsLevelAll": "All",
+  "logsPaused": "Paused",
+  "logsPause": "Pause",
+  "logsClear": "Clear",
+  "logsStatsLines": "{{count}} lines",
+  "logsStatsWarnings": "{{count}} warnings",
+  "logsStatsErrors": "{{count}} errors",
+  "logsLoading": "Loading...",
+  "logsLoadOlder": "Load older logs",
+  "logsEmpty": "No logs yet."
+}

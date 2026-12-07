@@ -4,6 +4,7 @@ import * as React from "react";
 
 import { format, subDays } from "date-fns";
 import type { DateRange } from "react-day-picker";
+import { useTranslation } from "react-i18next";
 
 import { Button } from "@/components/ui/button";
 import { Calendar } from "@/components/ui/calendar";
@@ -21,8 +22,9 @@ export function DateRangePicker({ value, onChange }: DateRangePickerProps) {
     const from = subDays(to, 29);
     return { from, to };
   });
+  const { t } = useTranslation("common");
   const dateRange = value ?? internalDateRange;
-  let dateRangeLabel = "Select date";
+  let dateRangeLabel = t("selectDate");
 
   if (dateRange?.from) {
     dateRangeLabel = format(dateRange.from, "d MMM yyyy");

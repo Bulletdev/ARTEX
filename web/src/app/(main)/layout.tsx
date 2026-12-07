@@ -5,6 +5,7 @@ import * as React from "react";
 
 import { AppSidebar } from "@/app/(main)/_components/sidebar/app-sidebar";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
+import { I18nProvider } from "@/i18n/provider";
 import { auth } from "@/lib/auth";
 import { getClientCookie } from "@/lib/cookie.client";
 import {
@@ -38,7 +39,7 @@ export default function Layout({ children }: Readonly<{ children: ReactNode }>) 
       setAuthed(true);
     } else {
       // 客户端守卫认为未登录时，必须同时清掉 cookie：否则 proxy.ts 仅凭
-      // “cookie 存在”就把我们从 /login 又重定向回主界面，与本守卫来回弹跳
+      // "cookie 存在"就把我们从 /login 又重定向回主界面，与本守卫来回弹跳
       // 形成无限重定向 → 白屏（cookie 与 localStorage 不一致时触发）。
       auth.clearToken();
       window.location.href = "/login";
@@ -60,6 +61,7 @@ export default function Layout({ children }: Readonly<{ children: ReactNode }>) 
   if (!authed) return null;
 
   return (
+    <I18nProvider>
     <SidebarProvider
       defaultOpen={defaultOpen}
       style={
@@ -82,5 +84,6 @@ export default function Layout({ children }: Readonly<{ children: ReactNode }>) 
         <MainContent>{children}</MainContent>
       </SidebarInset>
     </SidebarProvider>
+    </I18nProvider>
   );
 }
