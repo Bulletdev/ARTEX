@@ -886,5 +886,6 @@
   "assetDetachDialogDesc": "Remove \"{{name}}\" from this task's test assets.",
   "assetDetachDialogNote": "Global assets, linked traffic and historical board anchors will be preserved.",
   "assetDetaching": "Removing...",
-  "assetDetachConfirm": "Confirm Remove"
+  "assetDetachConfirm": "Confirm Remove",
+  "covFoldRemaining": "and {{count}} more {{kind}}"
 }

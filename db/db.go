@@ -282,6 +282,9 @@ ON CONFLICT (name) DO NOTHING`,
 	if err := d.seedDefaultAssetInterceptRules(); err != nil {
 		return fmt.Errorf("seed asset intercept rules: %w", err)
 	}
+	if err := d.migrateChineseToEnglish(); err != nil {
+		return fmt.Errorf("migrate CN→EN: %w", err)
+	}
 	return nil
 }
 
@@ -614,4 +617,39 @@ WHERE NOT EXISTS (SELECT 1 FROM intercept_rules WHERE name = $1)`,
 		return fmt.Errorf("rule %q: %w", name, err)
 	}
 	return d.SetSetting("intercept_default_rules_v3", "done")
+}
+
+// migrateChineseToEnglish renames Chinese agent names, descriptions, and
+// conversation titles to English (one-shot, guarded by a settings flag).
+func (d *DB) migrateChineseToEnglish() error {
+	const flag = "cn_to_en_migration_v1"
+	if v, _, _ := d.GetSetting(flag); v == "done" {
+		return nil
+	}
+	renames := []struct{ key, name, desc string }{
+		{"reporter", "Report Writer", "Detailed finding report writer: auto-triggered when a finding is recorded, retrieves evidence and execution traces then writes a Markdown report."},
+		{"retester", "Finding Retest", "Manually triggered from finding detail; reads original evidence and saves an independent retest conclusion."},
+	}
+	for _, r := range renames {
+		if _, err := d.Exec(`UPDATE agents SET name=$1, description=$2 WHERE key=$3`,
+			r.name, r.desc, r.key); err != nil {
+			return fmt.Errorf("rename agent %s: %w", r.key, err)
+		}
+	}
+	convTitles := []struct{ old, new string }{
+		{"工具触发", "Tool trigger"},
+		{"定时触发", "Scheduled trigger"},
+		{"漏洞触发", "Finding trigger"},
+		{"目标达成触发", "Goal trigger"},
+		{"超时触发", "Timeout trigger"},
+		{"任务创建触发", "Task creation trigger"},
+		{"合并触发", "Merged triggers"},
+	}
+	for _, c := range convTitles {
+		if _, err := d.Exec(`UPDATE conversations SET title = REPLACE(title, $1, $2) WHERE title LIKE '%' || $1 || '%'`,
+			c.old, c.new); err != nil {
+			return fmt.Errorf("rename conv title %s: %w", c.old, err)
+		}
+	}
+	return d.SetSetting(flag, "done")
 }

@@ -303,5 +303,9 @@
   "approvalNoFilterResultsHint": "请调整审批状态或判定来源，或清除筛选查看全部记录。",
   "approvalNoRecords": "暂无审批记录",
   "approvalNoRecordsHint": "规则或模型作出审批决定后，记录将显示在这里。",
-  "approvalRecordsList": "审批记录列表"
+  "approvalRecordsList": "审批记录列表",
+  "interceptAddRule": "添加规则",
+  "interceptAllow": "放行",
+  "interceptBlock": "拦截",
+  "interceptNotePlaceholder": "备注（可选）"
 }

@@ -886,5 +886,6 @@
   "assetDetachDialogDesc": "将「{{name}}」从当前任务的测试资产中移出。",
   "assetDetachDialogNote": "全局资产、关联流量和历史黑板锚点会继续保留。",
   "assetDetaching": "移出中",
-  "assetDetachConfirm": "确认移出"
+  "assetDetachConfirm": "确认移出",
+  "covFoldRemaining": "及其他 {{count}} 个{{kind}}"
 }

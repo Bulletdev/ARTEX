@@ -152,5 +152,22 @@
   "changesSaved": "Changes saved",
   "triggerAdded": "Trigger added",
   "saveFailed": "Save failed: {{error}}",
-  "addFailed": "Add failed: {{error}}"
+  "addFailed": "Add failed: {{error}}",
+  "configSaved": "Configuration saved",
+  "mcpHidden": "MCP server {{name}} hidden",
+  "mcpVisible": "MCP server {{name}} visible",
+  "previewFailed": "Preview failed: {{message}}",
+  "renderError": "Render error: {{message}}",
+  "restoredToBuiltinDefault": "Restored to built-in default",
+  "restoredToDefault": "Restored to default (v{{version}})",
+  "restoreFailed": "Restore failed: {{message}}",
+  "savedAsVersion": "Saved as version {{version}}",
+  "saveToolBindingFailed": "Save tool binding failed: {{message}}",
+  "skillHidden": "Skill {{name}} hidden",
+  "skillVisible": "Skill {{name}} visible",
+  "taskTimeoutWrapupSaved": "Task timeout wrapup saved",
+  "toolBound": "Tool {{name}} bound",
+  "toolUnbound": "Tool {{name}} unbound",
+  "wrapupCleared": "Wrapup prompt cleared",
+  "wrapupSaved": "Wrapup prompt saved"
 }

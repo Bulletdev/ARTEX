@@ -1,7 +1,7 @@
 ---
-
-## name: scopesentry-mcp
-description: 通过 ScopeSentry MCP 管理安全扫描平台（项目、任务、模板、资产、节点）。在用户提到 ScopeSentry、MCP、API Key、扫描任务、资产查询时使用。
+name: scopesentry-mcp
+description: ScopeSentry MCP security scanning platform management (projects, tasks, templates, assets, nodes).
+---
 
 # ScopeSentry MCP 使用指南
 
@@ -45,7 +45,6 @@ Cursor → Settings → MCP → 添加服务器：
 
 ## 2. 工具一览
 
-
 | 工具                     | 用途                |
 | ---------------------- | ----------------- |
 | `list_projects`        | 按标签分组的项目树（含项目 ID） |
@@ -65,7 +64,6 @@ Cursor → Settings → MCP → 添加服务器：
 | `get_asset_detail`     | 资产或漏洞详情           |
 | `add_asset_tag`        | 为资产添加标签           |
 | `list_nodes`           | 扫描节点列表            |
-
 
 各工具参数以 MCP 工具描述（schema）为准；`list_assets` / `count_assets` 的 search、filter 语法一致，查询资产前可先阅读 `list_assets` description。
 
@@ -201,7 +199,6 @@ flowchart LR
 
 ### 4.2 参数说明
 
-
 | 参数                       | 说明                                      |
 | ------------------------ | --------------------------------------- |
 | `pageIndex` / `pageSize` | 分页，默认 1 / 20                            |
@@ -210,13 +207,11 @@ flowchart LR
 | `sort`                   | 仅 UrlScan、DirScanResult 支持按 `length` 排序 |
 | `sid`                    | 仅 SensitiveResult：敏感规则名称                |
 
-
 `search` 与 `filter` **可同时使用**。
 
 ### 4.3 search 搜索表达式
 
 自定义 DSL（**不是 SQL**）：
-
 
 | 运算符  | 含义   | 索引 | 示例                          |
 | ---- | ---- | ---- | --------------------------- |
@@ -224,8 +219,7 @@ flowchart LR
 | `==` | 精确匹配（全等） | **走索引** | `port==443`                 |
 | `!=` | 排除   | — | `port!="80"`                |
 | `&&` | 与    | — | `domain==example.com && port==443` |
-| `||` | 或    | — | `title=admin || body=login` |
-
+| `\|\|` | 或    | — | `title=admin \|\| body=login` |
 
 **索引与运算符：** `domain`、`ip`、`port`、`title` 等字段已建索引，但仅 **`==` 全等** 或 **值以 `^` 开头的前缀匹配**（如 `domain=^example.com`）能走索引；**`=` 会转为 regex 模糊匹配，无法使用索引**，数据量大时易变慢。
 
@@ -234,7 +228,6 @@ flowchart LR
 **project 不能写在 search 里**（无效或与 `&&` 组合时报错）。筛项目请用 `filter.project`。
 
 **各类型常用 search 字段：**
-
 
 | asset_type           | 字段                                                                                  |
 | -------------------- | ----------------------------------------------------------------------------------- |
@@ -251,7 +244,6 @@ flowchart LR
 | PageMonitoring       | url, hash, diff, response                                                           |
 | IPAsset              | ip, domain, port, service, webServer, app                                           |
 | SubdomainTakerResult | domain, value, type, response                                                       |
-
 
 **search 示例：**
 
@@ -270,7 +262,6 @@ JSON 对象：同 key 多个值为 **OR**，不同 key 为 **AND**。
 
 **有项目条件时优先用 `project`：** 若用户或上下文已明确项目，且 asset_type 支持 `project`，应带上以缩小范围；无项目信息时不强制。
 
-
 | filter key   | 含义       | 取值说明                                                     |
 | ------------ | -------- | -------------------------------------------------------- |
 | `project`    | 所属项目     | **ObjectID**，用 `list_projects` / `list_projects_data` 获取 |
@@ -287,9 +278,7 @@ JSON 对象：同 key 多个值为 **OR**，不同 key 为 **AND**。
 | `sname`      | 敏感规则名    | SensitiveResult                                          |
 | `tags`       | 标签       |                                                          |
 
-
 **各类型可用 filter key：**
-
 
 | asset_type                            | filter key                                                      |
 | ------------------------------------- | --------------------------------------------------------------- |
@@ -304,7 +293,6 @@ JSON 对象：同 key 多个值为 **OR**，不同 key 为 **AND**。
 | vulnerability                         | project, level, status, task, tags                              |
 | PageMonitoring / SubdomainTakerResult | tags                                                            |
 | IPAsset                               | project, port, service, app                                     |
-
 
 **filter 示例：**
 
@@ -352,7 +340,6 @@ JSON 对象：同 key 多个值为 **OR**，不同 key 为 **AND**。
 
 ## 6. 故障排查
 
-
 | 现象        | 处理                                                 |
 | --------- | -------------------------------------------------- |
 | MCP 无工具   | 检查 URL、API Key、ScopeSentry 是否运行                    |
@@ -361,6 +348,4 @@ JSON 对象：同 key 多个值为 **OR**，不同 key 为 **AND**。
 | 模板/任务创建失败 | `template` 必须是模板 ObjectID；`node` 填在线节点名            |
 | 查询很慢/卡住   | 有项目时加 `filter.project`；search 对已索引字段改用 `==` 或 `^` 前缀，少用 `=`；缩小 `pageSize` |
 
-
 ---
-

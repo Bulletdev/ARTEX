@@ -1,0 +1,8 @@
+---
+exclude_paths:
+  - "skills/**"
+  - "skills/"
+engines:
+  markdownlint:
+    exclude_paths:
+      - "skills/**"

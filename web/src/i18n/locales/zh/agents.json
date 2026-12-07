@@ -152,5 +152,22 @@
   "changesSaved": "已保存修改",
   "triggerAdded": "已添加触发器",
   "saveFailed": "保存失败：{{error}}",
-  "addFailed": "添加失败：{{error}}"
+  "addFailed": "添加失败：{{error}}",
+  "configSaved": "配置已保存",
+  "mcpHidden": "MCP 服务 {{name}} 已隐藏",
+  "mcpVisible": "MCP 服务 {{name}} 已可见",
+  "previewFailed": "预览失败：{{message}}",
+  "renderError": "渲染错误：{{message}}",
+  "restoredToBuiltinDefault": "已恢复为内置默认值",
+  "restoredToDefault": "已恢复为默认值（v{{version}}）",
+  "restoreFailed": "恢复失败：{{message}}",
+  "savedAsVersion": "已保存为版本 {{version}}",
+  "saveToolBindingFailed": "保存工具绑定失败：{{message}}",
+  "skillHidden": "Skill {{name}} 已隐藏",
+  "skillVisible": "Skill {{name}} 已可见",
+  "taskTimeoutWrapupSaved": "任务超时收尾提示已保存",
+  "toolBound": "工具 {{name}} 已绑定",
+  "toolUnbound": "工具 {{name}} 已解绑",
+  "wrapupCleared": "收尾提示已清除",
+  "wrapupSaved": "收尾提示已保存"
 }

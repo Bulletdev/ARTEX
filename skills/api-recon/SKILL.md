@@ -117,7 +117,7 @@ description: 收集网站API接口时调用该skill。
 
 ## 执行路线图
 
-```
+```text
 Phase 0 分类 + OUTDIR
   → 门禁 A → Phase 1 harvest（★ 立刻运行 ★）
   → Phase 1b 参数逆向
@@ -216,7 +216,7 @@ grep -rhoaE '(params|data|body|payload)\s*:\s*\{' OUTDIR/js/*.js | head -20
 
 #### 1b.2 — 绑定层
 
-```
+```text
 Form field → onFinish/handleSubmit → transform → API payload
 ```
 
