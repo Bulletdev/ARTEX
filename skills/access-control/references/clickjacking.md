@@ -10,16 +10,20 @@ vrt_id: "clickjacking.non_sensitive_action"
 ---
 
 ## Summary
+
 The application can be loaded inside an iframe on attacker-controlled domains due to missing X-Frame-Options and CSP frame-ancestors headers, enabling clickjacking attacks.
 
 ## Description
+
 Clickjacking (UI Redress Attack) occurs when an attacker embeds the target application in a transparent or disguised iframe on a malicious page. The victim interacts with what they believe is the attacker's page, but their clicks and keystrokes are actually directed to the hidden target application.
 
 Frame protection is provided by two complementary mechanisms:
+
 - X-Frame-Options header (DENY or SAMEORIGIN) -- legacy but widely supported
 - Content-Security-Policy frame-ancestors directive -- modern, more flexible
 
 When both are absent, any domain can embed the target in an iframe. The attack is especially dangerous for applications with:
+
 - Wallet connection flows (cryptocurrency exchanges, DeFi)
 - One-click actions (transfer funds, approve transactions)
 - Session-authenticated state-changing operations
@@ -28,6 +32,7 @@ When both are absent, any domain can embed the target in an iframe. The attack i
 JavaScript frame-busting code is unreliable as a defense due to sandbox attribute bypasses and race conditions.
 
 ## Impact
+
 - Unauthorized wallet connections and transaction signing
 - One-click fund transfers to attacker-controlled addresses
 - Account setting changes (email, password, 2FA)
@@ -35,7 +40,9 @@ JavaScript frame-busting code is unreliable as a defense due to sandbox attribut
 - Data exfiltration via UI manipulation
 
 ## Payloads and Bypasses
+
 PoC basico de clickjacking:
+
 ```html
 <html>
 <head><title>Clickjacking PoC</title></head>
@@ -48,6 +55,7 @@ PoC basico de clickjacking:
 ```
 
 Bypass de sandbox para frame-busting JS:
+
 ```html
 <!-- sandbox sem allow-scripts desabilita JS frame-busting -->
 <iframe src="https://TARGET/" sandbox="allow-forms allow-same-origin"></iframe>
@@ -56,6 +64,7 @@ Bypass de sandbox para frame-busting JS:
 ```
 
 Tecnicas avancadas:
+
 ```html
 <!-- Double framing bypass -->
 <iframe src="https://ATTACKER/frame2.html"></iframe>
@@ -75,6 +84,7 @@ Drag this
 ```
 
 ## Target Context (Crawler Hints)
+
 - **Parameters:** `action`, `confirm`, `approve`, `submit`, `transfer`, `connect`, `authorize`
 - **Paths:** `/login`, `/signin`, `/auth`, `/account`, `/wallet`, `/connect`, `/swap`, `/trade`, `/transfer`, `/withdraw`, `/deposit`, `/approve`, `/confirm`, `/checkout`, `/payment`, `/settings`, `/profile`, `/admin`, `/dashboard`
 
@@ -89,6 +99,7 @@ Drag this
 | CVE-2022-24785 | Grafana | 2022 | Clickjacking no painel de administracao por falta de frame-ancestors em CSP | Dashboard clickjacking |
 
 ## Escalation Techniques
+
 - **Wallet connection hijacking:** em plataformas crypto/DeFi, sobrepor iframe transparente sobre botao "Connect Wallet" -- vitima conecta wallet ao contrato do atacante pensando estar na plataforma legítima.
 - **One-click transaction:** sobrepor botao de "Approve" ou "Transfer" com iframe invisível -- vitima clica no que parece ser conteudo do atacante mas executa transacao real.
 - **Account setting changes:** clickjacking em pagina de settings para alterar email, senha ou desabilitar 2FA -- atacante ganha acesso permanente a conta.
@@ -97,6 +108,7 @@ Drag this
 - **Drag-and-drop data exfiltration:** tecnica avancada onde a vitima arrasta conteudo do iframe para area do atacante, extraindo tokens CSRF, dados de sessao ou informacoes pessoais.
 
 ## Hunting Methodology
+
 1. Verificar headers HTTP da pagina principal e de paginas sensíveis -- buscar `X-Frame-Options` e `Content-Security-Policy: frame-ancestors` na resposta.
 2. Testar se a aplicacao pode ser embedded em iframe: criar HTML local com `<iframe src="https://target/">` e abrir no browser.
 3. Mapear paginas com acoes sensíveis (login, transfer, settings, approve) -- estas sao os alvos de maior impacto para clickjacking.
@@ -106,6 +118,7 @@ Drag this
 7. Gerar PoC HTML demonstrando o impacto para o report.
 
 ## False Positive Indicators
+
 - Aplicacao retorna 403 com JS challenge (Cloudflare, Akamai) -- WAF bloqueia embedding, nao e vulneravel mesmo sem headers.
 - JS frame-busting presente e funcional (top !== self com redirect) -- defesa parcial, mas bypass possivel com sandbox. Reportar como LOW, nao HIGH.
 - Pagina nao tem acoes sensíveis (pagina puramente informativa sem sessao) -- clickjacking sem impacto real. Avaliar se ha formularios ou acoes state-changing.
@@ -114,6 +127,7 @@ Drag this
 - SPA com client-side routing que mostra conteudo diferente dentro vs fora de iframe -- o embedding pode funcionar mas o conteudo nao e o esperado pela vitima.
 
 ## Recommendation
+
 1. Configurar `X-Frame-Options: DENY` em TODAS as respostas HTTP (ou `SAMEORIGIN` se embedding no mesmo dominio e necessario).
 2. Configurar `Content-Security-Policy: frame-ancestors 'none'` (ou `'self'`) como defesa primaria -- tem precedencia sobre X-Frame-Options em browsers modernos.
 3. Aplicar headers em TODAS as paginas, incluindo error pages, assets estaticos e respostas de API -- a ausencia em qualquer pagina e exploitavel.

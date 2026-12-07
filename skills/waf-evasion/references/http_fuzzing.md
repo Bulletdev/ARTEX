@@ -10,9 +10,11 @@ vrt_id: "input_validation.fuzzing"
 ---
 
 ## Summary
+
 HTTP fuzzing e a tecnica automatizada de enviar multiplas requisicoes HTTP modificadas a um alvo, variando parametros especificos com payloads de wordlists ou ranges numericos, para descobrir vulnerabilidades como SQLi, XSS, auth bypass, IDOR e enumeracao de diretorios.
 
 ## Description
+
 O fuzzer HTTP (Intruder) permite injetar payloads em posicoes marcadas com `{{N}}` em templates de requisicao HTTP. Quatro modos de ataque cobrem cenarios distintos:
 
 - **Sniper**: testa uma posicao por vez com um wordlist -- ideal para testar cada parametro individualmente.
@@ -23,6 +25,7 @@ O fuzzer HTTP (Intruder) permite injetar payloads em posicoes marcadas com `{{N}
 Payloads podem ser transformados via pipeline de processadores (URL encode, Base64, hash, regex replace, prefix/suffix) antes da injecao.
 
 ## Impact
+
 - Descoberta de vulnerabilidades de injecao (SQLi, XSS, CMDi, SSTI) via variacao automatizada de payloads.
 - Brute-force de credenciais e tokens.
 - Enumeracao de diretorios, arquivos e endpoints ocultos.
@@ -30,8 +33,10 @@ Payloads podem ser transformados via pipeline de processadores (URL encode, Base
 - Bypass de rate limiting e deteccao de WAF.
 
 ## Payloads and Bypasses
+
 Wordlists essenciais para fuzzing:
-```
+
+```text
 # Enumeracao de diretorios
 common.txt
 directory-list-2.3-medium.txt
@@ -57,7 +62,8 @@ common-api-params.txt
 ```
 
 Tecnicas de fuzzing avancado:
-```
+
+```http
 # Content-Type fuzzing
 application/json
 application/xml
@@ -77,6 +83,7 @@ X-Rewrite-URL: /admin
 ```
 
 ## Target Context (Crawler Hints)
+
 - **Parameters:** `id`, `q`, `search`, `username`, `password`, `email`, `page`, `limit`, `sort`, `order`, `filter`, `token`, `file`, `path`, `url`, `redirect`
 - **Paths:** `/api/*`, `/login`, `/search`, `/admin`, `/upload`, `/export`, `/import`, `/graphql`, `/api/v1/*`, `/api/v2/*`
 
@@ -91,6 +98,7 @@ X-Rewrite-URL: /admin
 | CVE-2023-22515 | Atlassian Confluence | 2023 | Auth bypass via fuzzing de parametros de setup -- permite criar admin sem autenticacao | Parameter fuzzing |
 
 ## Escalation Techniques
+
 - **De enumeracao para injecao:** usar o fuzzer para encontrar parametros que refletem input no body (potencial XSS) ou causam erros de banco (potencial SQLi), depois escalar com payloads especificos.
 - **De auth bypass para account takeover:** quando fuzzing de credenciais encontra credenciais validas, usar para acessar a conta e escalar privilegios.
 - **De IDOR para data dump:** quando fuzzing de IDs revela dados de outros usuarios, automatizar a extracao iterando todo o range de IDs.
@@ -98,6 +106,7 @@ X-Rewrite-URL: /admin
 - **Rate limit bypass via fuzzing:** testar diferentes headers (X-Forwarded-For, X-Real-IP) com IPs variados para contornar rate limiting.
 
 ## Hunting Methodology
+
 1. Mapear todos os endpoints e parametros da aplicacao via Crawler.
 2. Para cada parametro, fazer fuzzing inicial com payloads de deteccao generica (aspas, operadores SQL, tags HTML, template markers).
 3. Filtrar respostas por anomalias: status code diferente, tamanho de resposta significativamente diferente, tempo de resposta anormal.
@@ -107,6 +116,7 @@ X-Rewrite-URL: /admin
 7. Para IDOR, usar Range source com IDs sequenciais e filtrar por respostas com tamanho variavel.
 
 ## False Positive Indicators
+
 - Resposta com status 200 mas body identico para todos os payloads -- servidor retorna pagina generica independente do input.
 - Variacao de tamanho de resposta e minima (< 10 bytes) e consistente -- pode ser timestamp ou request ID no body.
 - Rate limiting ativado (429) confundido com deteccao de vulnerabilidade -- repetir com delay.
@@ -114,6 +124,7 @@ X-Rewrite-URL: /admin
 - Respostas lentas devido a carga do servidor, nao a time-based injection -- repetir com baseline.
 
 ## Recommendation
+
 1. Implementar validacao de input e queries parametrizadas para prevenir injecao.
 2. Aplicar rate limiting e lockout de conta para mitigar brute-force.
 3. Configurar regras de WAF para detectar padroes comuns de fuzzing.

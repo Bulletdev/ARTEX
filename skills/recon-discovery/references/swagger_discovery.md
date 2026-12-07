@@ -10,14 +10,17 @@ vrt_id: "server_security_misconfiguration.unsafe_file_upload.no_antivirus"
 ---
 
 ## Summary
+
 Detecta exposicao de especificacoes Swagger/OpenAPI em ambientes de producao, revelando a superficie completa da API incluindo endpoints, parametros, schemas e modelos de dados internos.
 
 ## Description
+
 Swagger e OpenAPI sao frameworks de documentacao de API que geram especificacoes legiveis por maquina descrevendo todos os endpoints, parametros, tipos de dados e modelos de autenticacao de uma API. Quando essas especificacoes ficam acessiveis em producao, atacantes obtem um mapa completo da superficie de ataque sem necessidade de fuzzing ou engenharia reversa.
 
 O modulo testa caminhos conhecidos como /swagger.json, /openapi.json, /v2/api-docs, /v3/api-docs, /swagger-ui.html, /api-docs e variacoes comuns em frameworks populares (Spring Boot, FastAPI, Express, .NET). Alem de detectar a exposicao, o modulo analisa o conteudo da especificacao para identificar endpoints sensiveis (admin, internal, debug), schemas que revelam modelos de dados internos, e endpoints que aceitam operacoes destrutivas (DELETE, PUT) sem autenticacao documentada.
 
 ## Impact
+
 - Mapeamento completo da superficie de ataque sem fuzzing
 - Descoberta de endpoints administrativos e internos
 - Compreensao de modelos de dados e schemas internos
@@ -26,8 +29,10 @@ O modulo testa caminhos conhecidos como /swagger.json, /openapi.json, /v2/api-do
 - Exposicao de versoes internas e informacoes de infraestrutura
 
 ## Payloads and Bypasses
+
 Caminhos comuns de spec Swagger/OpenAPI:
-```
+
+```text
 /swagger.json
 /openapi.json
 /v2/api-docs
@@ -48,6 +53,7 @@ Caminhos comuns de spec Swagger/OpenAPI:
 ```
 
 Bypass de autenticacao em Swagger UI:
+
 ```bash
 # Testar sem auth
 curl -s https://TARGET/swagger.json | python3 -m json.tool
@@ -61,6 +67,7 @@ curl -s https://TARGET/api/v2/swagger.json
 ```
 
 ## Target Context (Crawler Hints)
+
 - **Paths:** `/swagger.json`, `/openapi.json`, `/v2/api-docs`, `/v3/api-docs`, `/swagger-ui.html`, `/swagger-ui/`, `/api-docs`, `/docs`, `/redoc`
 
 ## Notable CVEs
@@ -72,4 +79,5 @@ curl -s https://TARGET/api/v2/swagger.json
 | CVE-2021-21364 | Swagger-codegen | 2021 | SSRF e path traversal em Swagger Codegen ao processar specs maliciosas | SSRF + Path Traversal |
 
 ## Recommendation
+
 Desabilitar Swagger/OpenAPI em producao via configuracao do framework. Em Spring Boot, usar springdoc.api-docs.enabled=false e springdoc.swagger-ui.enabled=false. Se documentacao for necessaria em producao, proteger com autenticacao e restringir por IP/VPN. Remover dependencias de documentacao do build de producao quando possivel.

@@ -10,14 +10,17 @@ vrt_id: "injection.remote_code_execution.server_side_template_injection"
 ---
 
 ## Summary
+
 Entrada do usuário é concatenada em templates server-side, permitindo execução de expressões e, frequentemente, RCE no servidor. Afeta FreeMarker, Jinja2, Twig, Velocity, Thymeleaf, Smarty, ERB e outros.
 
 ## Description
+
 Motores de template avaliam expressões no servidor. Se o usuário controla o template (e não apenas os dados), pode executar lógica arbitrária: ler variáveis de ambiente, arquivos, executar comandos e pivotar na rede. O erro clássico é `render("Olá " + nome)` em vez de `render("Olá {{ nome }}", {nome: nome})`.
 
 A detecção usa expressões matemáticas específicas de cada engine. O resultado (`49` para `7*7`) confirma avaliação. A partir daí, o atacante escala para objetos internos, reflexão e execução de comandos.
 
 Motores e payloads de detecção:
+
 - Jinja2/Twig: `{{7*7}}`, `{{7*'7'}}`.
 - FreeMarker: `${7*7}`, `<#assign x=7*7>${x}`.
 - Velocity: `#set($x=7*7)$x`.
@@ -29,6 +32,7 @@ Motores e payloads de detecção:
 - Handlebars: `{{#with "s" as |string|}}...` (menos comum para RCE direto).
 
 ## Impact
+
 - Execução remota de código no servidor (RCE).
 - Leitura de arquivos, variáveis de ambiente e segredos.
 - Movimento lateral, acesso a bancos e serviços internos.
@@ -36,6 +40,7 @@ Motores e payloads de detecção:
 - Comprometimento total do host/container; impacto CRITICAL.
 
 ## Payloads and Bypasses
+
 ```text
 # Detecção
 {{7*7}}
@@ -147,6 +152,7 @@ ${self.template.module.runtime.exceptions.util.os.system("id")}
 ```
 
 Bypasses de WAF/filtros:
+
 ```text
 - Concatenação: {{'a'+'b'}}, ${"ja"+"va.lang.Runtime"}
 - Codificação: %7B%7B7*7%7D%7D, \u007b\u007b7*7\u007d\u007d
@@ -175,11 +181,13 @@ Casos reais e mentalidade de ataque (RWBH): Uber (templates de e-mail/notificaç
 | CVE-2023-22527 | Confluence Data Center | 2024 | Template injection pre-auth em versoes antigas -- RCE sem credenciais | OGNL (RCE) |
 
 ## Target Context (Crawler Hints)
+
 - **Parâmetros comuns:** `name`, `message`, `subject`, `template`, `preview`, `content`, `body`, `title`, `email`, `username`, `comment`, `description`, `lang`, `theme`.
 - **Paths comuns:** `/preview`, `/render`, `/email/preview`, `/template`, `/report`, `/invoice`, `/notification`, `/admin/templates`, `/api/render`.
 - **Sinais:** entrada refletida após avaliação; erros de template com stack trace; parâmetro `template`; funcionalidades de e-mail/report/PDF; expressões matemáticas avaliadas.
 
 ## Escalation Techniques
+
 SSTI raramente se limita a avaliar expressoes matematicas -- o objetivo e escalar para execucao de comandos:
 
 - **Execucao de comandos via sandbox escape:** em Jinja2, o atacante navega a hierarquia de classes Python (`[].__class__.__bases__[0].__subclasses__()`) para encontrar classes como `catch_warnings`, acessar `__builtins__` e importar `os` para executar `system()`. Cada engine tem sua cadeia de escape.
@@ -193,6 +201,7 @@ SSTI raramente se limita a avaliar expressoes matematicas -- o objetivo e escala
 Ao avaliar impacto, considere: qual engine e linguagem? O sandbox esta ativo? Existem gadgets conhecidos para essa versao? O processo roda com privilegios elevados?
 
 ## Hunting Methodology
+
 Processo passo a passo para identificar SSTI:
 
 1. **Identificar pontos de entrada:** mapear todos os locais que aceitam input do usuario -- URL paths, parametros, fragmentos, headers HTTP, body e uploads. Focar em funcionalidades que geram conteudo dinamico: e-mails, previews, relatorios, PDFs, paginas de perfil e notificacoes.
@@ -204,6 +213,7 @@ Processo passo a passo para identificar SSTI:
 7. **Escalar para RCE:** com o engine identificado, pesquisar gadgets e cadeias de sandbox escape. Construir payload de execucao de comando especifico para o engine/linguagem.
 
 ## False Positive Indicators
+
 Sinais de que a deteccao pelo scanner **nao e SSTI exploravel**:
 
 - **Expressao avaliada no client-side:** frameworks JavaScript como Angular e Vue usam `{{...}}` para template binding no frontend. Isso e client-side template injection (CSTI), nao SSTI -- o impacto e diferente e geralmente menor.
@@ -214,6 +224,7 @@ Sinais de que a deteccao pelo scanner **nao e SSTI exploravel**:
 - **Avaliacao matematica fora de template:** algumas aplicacoes avaliam expressoes matematicas por design (ex: calculadoras, campos de formula). Isso nao e template injection.
 
 ## Recommendation
+
 1. Nunca concatenar entrada do usuário no template. Passar dados como variáveis e usar autoescape.
 2. Preferir templates logic-less (Mustache) quando possível; evitar engines que permitem chamadas de método/reflexão.
 3. Ativar sandbox do engine (Jinja2 `SandboxedEnvironment`, FreeMarker `TemplateClassResolver.SAFER_RESOLVER`, Velocity `SecureUberspector`).
@@ -222,13 +233,16 @@ Sinais de que a deteccao pelo scanner **nao e SSTI exploravel**:
 6. Executar renderização em processo/container isolado, sem acesso à rede/filesystem, com seccomp/AppArmor.
 7. Atualizar engines e bibliotecas; muitas cadeias dependem de gadgets conhecidos.
 8. Exemplo Jinja2 seguro:
+
 ```python
 from jinja2.sandbox import SandboxedEnvironment
 env = SandboxedEnvironment(autoescape=True)
 template = env.from_string("Olá {{ nome }}")
 return template.render(nome=user_input)
 ```
-9. Monitorar payloads com `{{`, `${`, `<#`, `#set`, `T(`, `Runtime`, `__class__`, `__globals__`.
+
+1. Monitorar payloads com `{{`, `${`, `<#`, `#set`, `T(`, `Runtime`, `__class__`, `__globals__`.
 
 ## Sources
+
 - Colecao de payloads SSTI (ssti.txt) -- 107 payloads cobrindo Jinja2, FreeMarker, ERB, Smarty, Twig, Spring EL, Mako, Pebble/ScriptEngineManager.

@@ -10,12 +10,15 @@ vrt_id: "broken_access_control.insecure_direct_object_references"
 ---
 
 ## Summary
+
 A aplicação usa um identificador controlado pelo usuário para acessar objetos sem verificar se ele pertence ao usuário autenticado, permitindo ler, alterar ou excluir dados de terceiros.
 
 ## Description
+
 IDOR é uma falha de controle de acesso em nível de objeto (BOLA, no OWASP API Top 10). O endpoint recebe um ID (`/api/users/123`, `?invoice_id=456`, `{"account_id": 789}`) e retorna o recurso correspondente sem validar ownership, tenant ou permissão. IDs sequenciais, UUIDs previsíveis (v1), hashes curtos e referências em GraphQL ampliam a facilidade de exploração.
 
 Variações:
+
 - **Horizontal:** usuário A acessa dados do usuário B no mesmo nível.
 - **Vertical:** usuário comum acessa recurso administrativo.
 - **Blind IDOR:** a resposta não retorna o objeto, mas a ação é executada (ex.: DELETE, PATCH).
@@ -49,6 +52,7 @@ Resposta: `200 OK` com metadados completos do álbum (`id`, `userId`, `name`, `a
 A vulnerabilidade não é que o `album_id` é adivinhável -- é que o backend não verificou autorização em nível de objeto ao servir o recurso solicitado.
 
 ## Impact
+
 - Vazamento de PII, documentos, faturas, mensagens e dados financeiros de outros usuários.
 - Alteração/exclusão de dados de terceiros e fraude.
 - Account takeover quando o IDOR expõe e-mail, token ou permite troca de senha.
@@ -56,6 +60,7 @@ A vulnerabilidade não é que o `album_id` é adivinhável -- é que o backend n
 - Impacto MEDIUM a CRITICAL, dependendo da sensibilidade e da capacidade de escrita.
 
 ## Payloads and Bypasses
+
 ```text
 # Enumeração simples
 GET /api/users/1001
@@ -100,6 +105,7 @@ GET /internal/users/1002
 ```
 
 Bypasses de proteção:
+
 ```text
 - Trocar GET por PUT/PATCH/DELETE
 - Enviar ID no body JSON/XML em vez da URL
@@ -114,6 +120,7 @@ Bypasses de proteção:
 Casos reais e mentalidade de ataque (RWBH): Uber (recibos/viagens), Zomato (perfis) e Yahoo (objetos de conta) exploraram IDs sequenciais, UUID previsível e troca de método; o atacante testa GET, PATCH, DELETE e exportações.
 
 ## Escalation Techniques
+
 - **Account takeover:** IDOR em endpoint de reset de senha, troca de email ou recuperacao de conta pode permitir takeover completo. Priorizar endpoints de escrita que alterem credenciais ou dados de autenticacao.
 - **Combinar com self-XSS:** write-based IDOR que permite injetar conteudo no perfil de outro usuario pode transformar self-XSS em stored XSS quando a vitima visualiza o conteudo injetado.
 - **Enumeracao em massa:** IDs sequenciais ou UUIDv1 previsivel permitem iterar sobre todos os objetos. Usar Burp Intruder ou scripts para varrer ranges de IDs e extrair dados de todos os usuarios.
@@ -123,6 +130,7 @@ Casos reais e mentalidade de ataque (RWBH): Uber (recibos/viagens), Zomato (perf
 - **Blind IDOR:** a resposta HTTP nao muda, mas a acao e executada -- dados podem vazar em emails, relatorios mensais, exports ou notificacoes.
 
 ## Hunting Methodology
+
 1. Criar duas contas: uma atacante e uma vitima. Se a app tem niveis de permissao, criar contas em cada nivel.
 2. Mapear funcionalidades que retornam ou modificam dados por ID: perfil, mensagens, faturas, uploads, configuracoes, dados financeiros.
 3. Capturar requests com proxy e identificar parametros com IDs (URL, query, body JSON/XML, headers, cookies). Testar em dois browsers simultaneos para verificar impacto imediato.
@@ -133,6 +141,7 @@ Casos reais e mentalidade de ataque (RWBH): Uber (recibos/viagens), Zomato (perf
 8. Trocar extensao do recurso (`.json`, `.xml`) para verificar se controles de acesso diferem por formato.
 
 ## False Positive Indicators
+
 - Endpoint retorna `200 OK` para qualquer ID mas o body e identico (dados do usuario autenticado, nao do ID solicitado) -- a app ignora o ID e usa a sessao.
 - Resposta contem dados publicos (perfil publico, nome, avatar) que qualquer usuario pode ver por design -- nao e IDOR se o dado e intencionalmente publico.
 - Endpoint retorna `404` ou `403` consistentemente para IDs de outros usuarios -- controle de acesso esta funcionando.
@@ -158,6 +167,7 @@ Fonte: cvelistV5 (MITRE CVE List v5 dataset)
 Funcionalidade de álbum de fotos onde o modo de acesso podia ser configurado como "Unpublished". A interface web corretamente escondia o álbum do perfil público, mas a API retornava o objeto completo para qualquer usuário autenticado.
 
 **Endpoint vulnerável:**
+
 ```http
 GET /api/front/v2/users/{user_id}/albums/{album_id}
 ```
@@ -165,6 +175,7 @@ GET /api/front/v2/users/{user_id}/albums/{album_id}
 Dois object references diretos (`user_id` e `album_id`) sem cross-check de ownership. A resposta incluía metadados sensíveis: ID, owner ID, nome, descrição e modo de acesso -- mesmo sendo `"accessMode": "unpublished"`.
 
 **Metodologia de teste generalizada:**
+
 ```text
 1. Criar objeto privado como Account A (owner)
 2. Identificar o object ID
@@ -187,6 +198,7 @@ Dois object references diretos (`user_id` e `album_id`) sem cross-check de owner
 IDOR afetando operação destrutiva. O endpoint `POST /v1/account/destroy` não verificava se a sessão realizando a exclusão pertencia à conta especificada na requisição.
 
 **Endpoint vulnerável:**
+
 ```http
 POST /v1/account/destroy
 ```
@@ -214,6 +226,7 @@ A Mozilla inicialmente classificou com severidade menor durante a investigação
 Falha de controle de acesso que cruzou fronteira de privilégio, transformando sessão autenticada comum em acesso administrativo.
 
 **Endpoint vulnerável:**
+
 ```http
 POST /users/create_admin
 ```
@@ -262,6 +275,7 @@ Identidade autenticada + Objeto solicitado + Decisão de autorização
 ```
 
 Campos de log úteis:
+
 ```text
 user_id              = <solicitante>
 requested_object_id  = <alvo>
@@ -279,11 +293,13 @@ authorization_result = allowed | denied
 Logging suporta detecção -- não substitui o fix. A defesa primária continua sendo **autorização server-side em nível de objeto**.
 
 ## Target Context (Crawler Hints)
+
 - **Parâmetros comuns:** `id`, `user_id`, `account_id`, `customer_id`, `order_id`, `invoice_id`, `file_id`, `document_id`, `message_id`, `trip_id`, `receipt_id`, `tenant_id`, `org_id`, `uuid`, `uid`, `ref`, `key`, `token`.
 - **Paths comuns:** `/api/users/{id}`, `/api/orders/{id}`, `/api/invoices/{id}`, `/api/files/{id}`, `/api/messages/{id}`, `/api/v1/accounts/{id}`, `/download`, `/export`, `/graphql`.
 - **Sinais:** IDs sequenciais; UUIDv1; endpoints que retornam dados de outro usuário; GET protegido mas PATCH/DELETE não; ausência de verificação de tenant.
 
 ## Recommendation
+
 1. Aplicar autorização em cada objeto, no servidor, verificando `owner_id`/`tenant_id` contra o usuário autenticado. Não confiar em IDs opacos nem no frontend. **Nunca confiar em visibilidade de frontend como controle de segurança** -- esconder um recurso na UI é decisão de UX, não fronteira de autorização.
 2. Usar "deny by default": se o usuário não tem permissão explícita, retornar 404/403.
 3. Centralizar a checagem em um serviço de autorização (policy engine) e cobrir todos os métodos e formatos (REST, GraphQL, mobile).
@@ -292,6 +308,7 @@ Logging suporta detecção -- não substitui o fix. A defesa primária continua 
 6. Proteger endpoints de export/download com checagem de ownership e URLs assinadas de curta duração.
 7. Auditar acessos e alertar sobre padrões de enumeração (muitos 403/404, varredura de IDs).
 8. Escopar queries ao usuário autenticado sempre que ownership se aplica -- tornar a constraint de ownership parte da própria recuperação de dados:
+
 ```sql
 -- Vulnerável
 SELECT * FROM albums WHERE id = ?
@@ -299,8 +316,10 @@ SELECT * FROM albums WHERE id = ?
 -- Corrigido
 SELECT * FROM albums WHERE id = ? AND user_id = ?
 ```
+
 A segunda forma torna a constraint de ownership parte da query, em vez de depender de um passo de autorização separado que pode ser esquecido ou bypassed.
 9. Exemplo Spring:
+
 ```java
 @GetMapping("/api/invoices/{id}")
 public Invoice getInvoice(@PathVariable Long id, @AuthenticationPrincipal User user) {
@@ -311,4 +330,5 @@ public Invoice getInvoice(@PathVariable Long id, @AuthenticationPrincipal User u
     return invoice;
 }
 ```
-10. Criar testes automatizados que tentem acessar recursos de outro usuário em todos os métodos.
+
+1. Criar testes automatizados que tentem acessar recursos de outro usuário em todos os métodos.

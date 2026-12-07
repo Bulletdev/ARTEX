@@ -10,9 +10,11 @@ vrt_id: "broken_authentication_and_session_management.authentication_bypass.json
 ---
 
 ## Summary
+
 Falhas na validação de JWT permitem forjar tokens, escalar privilégios e assumir contas. As variações mais comuns são `alg:none`, confusão RS256→HS256, injeção de JWK/JKU e `kid` controlável.
 
 ## Description
+
 Um JWT é composto por header, payload e assinatura, codificados em Base64URL. O servidor deve validar a assinatura com uma chave confiável e aceitar apenas algoritmos explicitamente permitidos. Quando o header `alg` controla a verificação, o atacante pode:
 
 - Trocar `alg` para `none` e remover a assinatura, se a biblioteca aceitar tokens não assinados.
@@ -24,6 +26,7 @@ Um JWT é composto por header, payload e assinatura, codificados em Base64URL. O
 O problema é agravado por bibliotecas antigas, implementações caseiras, aceitação de `alg` do token, falta de validação de `iss`, `aud`, `exp`, `nbf` e confiança cega em JWKS remoto.
 
 ## Impact
+
 - Bypass total de autenticação e autorização; acesso a qualquer conta ou painel administrativo.
 - Escalada de privilégios (usuário comum → admin) e acesso a dados de outros tenants.
 - Forja de identidade em APIs, webhooks e integrações machine-to-machine.
@@ -31,6 +34,7 @@ O problema é agravado por bibliotecas antigas, implementações caseiras, aceit
 - Impacto regulatório e financeiro severo; normalmente CRITICAL.
 
 ## Payloads and Bypasses
+
 ```text
 # Token original
 eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjMiLCJyb2xlIjoidXNlciJ9.<sig> # nosemgrep: generic.secrets.security.detected-jwt-token
@@ -56,6 +60,7 @@ eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjMiLCJyb2xlIjoidXNlciJ9.<sig> 
 ```
 
 Geração de token `none` e HS256:
+
 ```python
 import base64, json, hmac, hashlib
 
@@ -75,6 +80,7 @@ print(f"{h}.{p}.{sig}")
 ```
 
 Teste e força bruta:
+
 ```bash
 # Enviar token
 curl -s https://alvo.com/api/me -H "Authorization: Bearer $TOKEN"
@@ -85,6 +91,7 @@ john --wordlist=rockyou.txt --format=HMAC-SHA256 jwt.txt
 ```
 
 Variações de bypass de WAF/filtros:
+
 ```text
 - Base64URL sem padding; padding aceito de forma permissiva
 - Header com duplicatas: {"alg":"RS256","alg":"none"}
@@ -111,6 +118,7 @@ Tokens HS256/HS384/HS512 com segredos fracos podem ser crackeados offline. Uma w
 ```
 
 Ferramentas:
+
 ```bash
 # hashcat (GPU, mais rapido para listas grandes)
 hashcat -a 0 -m 16500 jwt.txt jwt-secrets.txt
@@ -128,6 +136,7 @@ jwt-cracker -t $TOKEN -a abcdefghijklmnopqrstuvwxyz -l 6
 Se o segredo for recuperado, o atacante pode forjar tokens com claims arbitrarios (`role: admin`, `sub` de outro usuario, `exp` no futuro distante). Tokens HS256 com segredos de menos de 256 bits sao considerados vulneraveis.
 
 ## Target Context (Crawler Hints)
+
 - **Parâmetros comuns:** `Authorization: Bearer`, `token`, `jwt`, `id_token`, `access_token`, `refresh_token`, `code`.
 - **Paths comuns:** `/api/me`, `/api/v1/user`, `/oauth/token`, `/oauth/introspect`, `/.well-known/jwks.json`, `/login`, `/admin`, `/graphql`.
 - **Sinais:** JWT em cookies (`access_token`, `session`), header `alg` refletido, JWKS público, `kid` previsível, ausência de `exp`/`aud`.
@@ -151,6 +160,7 @@ Se o segredo for recuperado, o atacante pode forjar tokens com claims arbitrario
 | CVE-2024-54150 | xmidt-org cjwt (C) | 2024 | Confusao de tipo de assinatura permite bypass completo | Algorithm Confusion |
 
 ## Escalation Techniques
+
 JWT comprometido e um dos caminhos mais diretos para account takeover e movimento lateral:
 
 - **JWT alg:none + escalacao de privilegios:** forjar token com `role: admin` ou `tenant_id` de outro cliente. Um unico bypass de alg:none da account takeover completo e acesso cross-tenant a dados de outros clientes. Conforme descrito no Bug Bounty Bootcamp, se o campo `alg` aceita `none`, tokens com assinatura vazia sao considerados validos -- permitindo impersonar qualquer usuario.
@@ -161,6 +171,7 @@ JWT comprometido e um dos caminhos mais diretos para account takeover e moviment
 - **Informacao sensivel no payload:** como o JWT nao e criptografado por padrao, qualquer pessoa pode decodificar o payload em base64 e ler informacoes sensiveis (emails, roles, IDs internos). O Bug Bounty Bootcamp alerta que uma assinatura correta garante integridade, nao confidencialidade.
 
 ## Hunting Methodology
+
 Processo passo a passo para identificar falhas em JWT:
 
 1. **Coletar tokens:** capturar JWTs de headers `Authorization`, cookies, parametros de URL e requests de upgrade WebSocket. Decodificar cada um com `base64 -d` ou jwt.io para inspecionar `alg`, `kid`, `jku`, `jwk`, `x5u` e a estrutura de claims.
@@ -172,6 +183,7 @@ Processo passo a passo para identificar falhas em JWT:
 7. **Verificar validacao de claims:** testar tokens com `exp` expirado, `aud` incorreto, `iss` alterado. Se o servidor aceita claims invalidos, a validacao e incompleta.
 
 ## False Positive Indicators
+
 Sinais de que o finding de JWT **nao e exploravel**:
 
 - **Token rejeitado apesar de alg:none aceito no parsing:** algumas bibliotecas parsam o header mas ainda enforcam validacao de assinatura em camada separada (ex: API gateway valida antes da aplicacao ver o token). Confirmar pela resposta HTTP -- 200 com dados autenticados e true positive; 401/403 e false positive.
@@ -182,6 +194,7 @@ Sinais de que o finding de JWT **nao e exploravel**:
 - **Gateway adicionando/substituindo token:** em arquiteturas de API gateway, o gateway pode substituir o token do cliente por um token interno antes de encaminhar ao backend. O token malicioso nunca chega a aplicacao.
 
 ## Recommendation
+
 1. Fixar o algoritmo esperado por endpoint; nunca confiar no `alg` do token. Rejeitar `none` explicitamente.
 2. Usar bibliotecas maduras e atualizadas (jjwt, Nimbus JOSE+JWT, Spring Security OAuth2 Resource Server) e validar `iss`, `aud`, `exp`, `nbf`, `iat`, `sub`.
 3. Para RS256/ES256, validar a assinatura com chave pública fixa ou JWKS confiável por `issuer`; bloquear `jwk`, `jku`, `x5u` controlados pelo cliente.
@@ -190,6 +203,7 @@ Sinais de que o finding de JWT **nao e exploravel**:
 6. Preferir algoritmos assimétricos (ES256/EdDSA) para tokens entre serviços e validar `typ`/`cty`.
 7. Implementar revogação (denylist/`jti`), rotação de chaves com `kid` e tempos de vida curtos para access tokens.
 8. Exemplo Spring Security:
+
 ```java
 @Bean
 JwtDecoder jwtDecoder() {
@@ -199,9 +213,11 @@ JwtDecoder jwtDecoder() {
     return decoder;
 }
 ```
-9. Adicionar testes de regressão que rejeitam `alg:none`, HS256 com chave pública, `jku` externo e `kid` inválido.
+
+1. Adicionar testes de regressão que rejeitam `alg:none`, HS256 com chave pública, `jku` externo e `kid` inválido.
 
 ## Sources
+
 - Payload file: `jwt-secrets.txt` -- 3503+ segredos comuns para brute-force de tokens HS256/HS384/HS512
 - Bug Bounty Bootcamp (Vickie Li) -- base conceitual JWT attacks
 - PortSwigger Web Security Academy -- JWT attacks

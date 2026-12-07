@@ -10,12 +10,15 @@ vrt_id: "broken_authentication_and_session_management.open_redirect"
 ---
 
 ## Summary
+
 Parâmetro que controla um redirecionamento aceita destinos externos arbitrários, permitindo phishing convincente, roubo de tokens OAuth e bypass de validações baseadas em domínio confiável.
 
 ## Description
+
 Aplicações usam parâmetros como `next`, `return`, `redirect_uri` ou `url` para levar o usuário de volta após login, logout, pagamento ou troca de idioma. Quando o destino não é validado contra uma allowlist, o atacante cria um link no domínio legítimo que redireciona para um site malicioso. A vítima confia na URL inicial e pode ser induzida a inserir credenciais, baixar malware ou autorizar um fluxo OAuth.
 
 O bug é frequentemente subestimado, mas se torna crítico quando encadeado com:
+
 - OAuth `redirect_uri` que aceita redirect interno.
 - SSRF com follow redirects.
 - Cache poisoning de redirecionamentos.
@@ -23,6 +26,7 @@ O bug é frequentemente subestimado, mas se torna crítico quando encadeado com:
 - Bypass de allowlist de domínio em webhooks e integrações.
 
 ## Impact
+
 - Phishing de alta credibilidade usando o domínio legítimo como fachada.
 - Roubo de credenciais, cookies, tokens OAuth e códigos de autorização.
 - Bypass de controles que confiam em "redirect interno" para validar destino.
@@ -30,6 +34,7 @@ O bug é frequentemente subestimado, mas se torna crítico quando encadeado com:
 - Impacto de reputação e abuso de marca; severidade sobe quando há vazamento de token.
 
 ## Payloads and Bypasses
+
 ```text
 # Destinos externos diretos
 ?url=https://evil.com
@@ -77,11 +82,13 @@ O bug é frequentemente subestimado, mas se torna crítico quando encadeado com:
 ```
 
 PoC:
+
 ```html
 <a href="https://alvo.com/login?next=https://evil.com">Login seguro</a>
 ```
 
 Bypass de validação por allowlist:
+
 ```text
 - Allowlist por substring: https://alvo.com.evil.com
 - Allowlist por startsWith: https://alvo.com@evil.com
@@ -94,11 +101,13 @@ Bypass de validação por allowlist:
 Casos reais e mentalidade de ataque (RWBH): Twitter (`next`), Shopify (`return_url`) e Uber (`redirect_url`) mostram que o bug vira crítico quando encadeado com OAuth, SSRF ou phishing de marca.
 
 ## Target Context (Crawler Hints)
+
 - **Parâmetros comuns:** `url`, `uri`, `next`, `return`, `returnTo`, `return_url`, `redirect`, `redirect_uri`, `redirect_url`, `dest`, `destination`, `continue`, `target`, `rurl`, `u`, `link`, `out`, `go`, `goto`, `view`, `checkout_url`, `callback`, `back`.
 - **Paths comuns:** `/login`, `/logout`, `/auth`, `/oauth/authorize`, `/sso`, `/redirect`, `/out`, `/r`, `/go`, `/link`, `/checkout`, `/payment/return`.
 - **Sinais:** parâmetro de URL refletido em `Location`; `Location` contém entrada do usuário; allowlist por prefixo; `302` para host externo.
 
 ## Escalation Techniques
+
 Open redirect isolado e frequentemente classificado como baixo impacto, mas pode ser escalado significativamente:
 
 - **Phishing de alta credibilidade:** o atacante envia link no dominio legitimo (ex: `https://example.com/login?next=https://attacker.com/fake_login.html`). Apos login real, a vitima e redirecionada para pagina falsa que imita o login e pede credenciais novamente ("senha incorreta, tente de novo"). O atacante pode ate redirecionar de volta para o site real para esconder o roubo.
@@ -110,6 +119,7 @@ Open redirect isolado e frequentemente classificado como baixo impacto, mas pode
 Ao avaliar impacto, considere: o redirect pode ser encadeado com OAuth, SSRF ou outra vuln? Tokens sensiveis estao presentes na URL de origem? O dominio e de alta confianca (banco, e-mail)?
 
 ## Hunting Methodology
+
 Processo passo a passo para identificar Open Redirects:
 
 1. **Buscar parametros de redirect:** navegar pelo site com proxy e identificar parametros que contem URLs absolutas ou relativas -- nomes comuns: `redirect`, `redir`, `next`, `u`, `n`, `forward`, `return`, `RelayState`, `dest`, `url`, `continue`.
@@ -120,6 +130,7 @@ Processo passo a passo para identificar Open Redirects:
 6. **Encadear com outros bugs:** usar o open redirect para escalar impacto -- tentar bypass de SSRF allowlist, roubo de token OAuth via Referer, ou phishing sofisticado.
 
 ## False Positive Indicators
+
 Sinais de que o redirect detectado pelo scanner **nao e Open Redirect exploravel**:
 
 - **Redirect para path relativo interno:** se o parametro aceita apenas paths relativos (`/dashboard`, `/settings`) e o servidor prefixa o proprio dominio, nao e possivel redirecionar para site externo.
@@ -141,6 +152,7 @@ Sinais de que o redirect detectado pelo scanner **nao e Open Redirect exploravel
 | CVE-2020-26215 | Jupyter Notebook | 2020 | Open redirect no endpoint de login permite phishing de credenciais via URL com aparencia legitima | Login Flow Open Redirect |
 
 ## Recommendation
+
 1. Não aceitar URLs arbitrárias. Usar allowlist de destinos exatos ou um mapa server-side de chaves (`?next=dashboard`, `?next=billing`).
 2. Se for inevitável aceitar URL, parsear com biblioteca de URL, exigir esquema `https`, host exato na allowlist e rejeitar userinfo, fragmento e portas não previstas.
 3. Preferir caminhos relativos internos e validar que começam com `/` e não com `//` ou `/\`.
@@ -149,6 +161,7 @@ Sinais de que o redirect detectado pelo scanner **nao e Open Redirect exploravel
 6. Em OAuth, validar `redirect_uri` por correspondência exata e não permitir redirecionamento interno aberto no callback.
 7. Adicionar página de aviso ("Você está saindo de alvo.com") para destinos externos legítimos.
 8. Exemplo Java:
+
 ```java
 private static final Set<String> ALLOWED_HOSTS = Set.of("app.alvo.com", "www.alvo.com");
 
@@ -160,4 +173,5 @@ public String safeRedirect(String raw) {
     return uri.toString();
 }
 ```
-9. Cobrir o fluxo com testes que tentem `//evil.com`, `%2f%2f`, `@`, backslash e dupla codificação.
+
+1. Cobrir o fluxo com testes que tentem `//evil.com`, `%2f%2f`, `@`, backslash e dupla codificação.

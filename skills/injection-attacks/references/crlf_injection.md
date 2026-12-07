@@ -10,12 +10,15 @@ vrt_id: "cross_site_scripting_xss.reflected_xss"
 ---
 
 ## Summary
+
 Injeção de sequências CR/LF em headers ou parâmetros permite criar cabeçalhos e respostas HTTP forjadas, levando a XSS, cache poisoning, fixação de sessão e bypass de controles.
 
 ## Description
+
 O protocolo HTTP usa `\r\n` para separar headers e o corpo. Quando a aplicação insere entrada do usuário em um header (`Location`, `Set-Cookie`, `Content-Type`, `X-Forwarded-*`) ou em um contexto que será interpretado como header, um atacante pode injetar novas linhas e criar headers adicionais ou até uma resposta completa (HTTP response splitting).
 
 Variações:
+
 - **Header injection:** `?lang=en%0d%0aSet-Cookie:admin=1`.
 - **Response splitting:** dois CRLF seguidos para terminar headers e iniciar corpo com HTML/JS.
 - **Log injection:** quebra de linha em logs pode forjar entradas e confundir SIEM.
@@ -26,6 +29,7 @@ Variações:
 O bug depende de o servidor/proxy não normalizar ou rejeitar CR/LF. Frameworks modernos geralmente bloqueiam, mas wrappers, gateways, linguagens legadas e bibliotecas de terceiros podem reintroduzir a falha.
 
 ## Impact
+
 - XSS em respostas que refletem headers (ex.: `Location` em página de erro).
 - Cache poisoning e envenenamento de respostas para outros usuários.
 - Fixação de sessão e roubo de cookies.
@@ -34,6 +38,7 @@ O bug depende de o servidor/proxy não normalizar ou rejeitar CR/LF. Frameworks 
 - Impacto MEDIUM, escalando para HIGH em cache poisoning ou XSS armazenado.
 
 ## Payloads and Bypasses
+
 ```text
 # Injeção básica em parâmetro refletido em header
 ?lang=en%0d%0aSet-Cookie:session=atacante
@@ -68,12 +73,14 @@ Referer: https://alvo.com/%0d%0aSet-Cookie:admin=1
 ```
 
 PoC de response splitting:
+
 ```http
 GET /redirect?url=%0d%0a%0d%0a<script>alert(document.domain)</script> HTTP/1.1
 Host: alvo.com
 ```
 
 Bypasses de WAF:
+
 ```text
 - CRLF codificado uma ou duas vezes
 - Mistura de \r e \n
@@ -88,6 +95,7 @@ Bypasses de WAF:
 ```
 
 Payloads avancados de exploit:
+
 ```text
 # Cookie injection via CRLF
 %0d%0aSet-Cookie:crlf=injection
@@ -119,12 +127,14 @@ Payloads avancados de exploit:
 Casos reais e mentalidade de ataque (RWBH): Twitter e Yahoo (headers refletidos) ilustram response splitting, `Set-Cookie` forjado e envenenamento de cache; o atacante testa `%0d%0a`, dupla codificação e headers de proxy.
 
 ## Target Context (Crawler Hints)
+
 - **Parâmetros comuns:** `url`, `redirect`, `next`, `return`, `lang`, `locale`, `page`, `file`, `name`, `email`, `subject`, `host`, `domain`, `callback`, `state`.
 - **Headers comuns:** `Host`, `X-Forwarded-Host`, `X-Forwarded-For`, `X-Forwarded-Proto`, `Referer`, `User-Agent`, `Origin`.
 - **Paths comuns:** `/redirect`, `/login`, `/logout`, `/set-locale`, `/api/redirect`, `/download`, `/error`, `/search`.
 - **Sinais:** entrada refletida em `Location`, `Set-Cookie` ou `Content-Type`; headers duplicados; resposta com `\r\n` no valor; logs com linhas forjadas.
 
 ## Escalation Techniques
+
 CRLF injection e um vetor inicial que escala rapidamente quando combinado com cache, sessao ou contexto HTML:
 
 - **HTTP response splitting para XSS:** injetar `\r\n\r\n` seguido de body HTML com `<script>` para servir conteudo arbitrario ao browser da vitima. Se o proxy/CDN cachear a resposta splitada, o XSS se torna armazenado e afeta todos os usuarios -- equivalente a stored XSS de alto impacto.
@@ -135,6 +145,7 @@ CRLF injection e um vetor inicial que escala rapidamente quando combinado com ca
 - **Log poisoning:** injetar newlines em campos que vao para logs (User-Agent, Referer) para forjar entradas de log, confundir SIEM, ou injetar payloads que serao interpretados por log viewers vulneraveis a XSS/injection.
 
 ## Hunting Methodology
+
 Processo passo a passo para identificar CRLF injection, adaptado da abordagem geral de injection testing do livro (Bug Bounty Bootcamp, Cap. 5/6/25):
 
 1. **Identificar pontos de reflexao em headers:** usar o proxy para mapear parametros cujo valor aparece em headers de resposta (`Location`, `Set-Cookie`, `Content-Type`, headers custom). Priorizar endpoints de redirect, login, locale, download e qualquer funcionalidade que use o parametro para construir um header.
@@ -146,6 +157,7 @@ Processo passo a passo para identificar CRLF injection, adaptado da abordagem ge
 7. **Fuzzing automatizado:** o livro (Cap. 25) descreve como usar Wfuzz ou Burp Intruder com wordlist de payloads CRLF em todos os pontos de entrada identificados. Analisar respostas que contenham headers inesperados.
 
 ## False Positive Indicators
+
 Sinais de que a CRLF injection detectada pelo scanner **nao e exploravel**:
 
 - **Framework moderno com protecao nativa:** frameworks como Spring Boot (5.x+), Express.js (4.x+) e Django rejeitam automaticamente `\r\n` em valores de header via API padrao -- a injecao nao passa mesmo que o parametro seja refletido.
@@ -168,6 +180,7 @@ Sinais de que a CRLF injection detectada pelo scanner **nao e exploravel**:
 Fonte: cvelistV5 (MITRE CVE List v5 dataset)
 
 ## Recommendation
+
 1. Rejeitar qualquer entrada que contenha `\r`, `\n` ou caracteres de controle antes de inserir em headers; usar validação de allowlist.
 2. Usar APIs do framework que codificam headers automaticamente; nunca concatenar strings em `Location`/`Set-Cookie`.
 3. Em Java, usar `HttpServletResponse.setHeader()` com valor sanitizado e validar com regex; evitar `addHeader` com entrada crua.
@@ -176,6 +189,7 @@ Fonte: cvelistV5 (MITRE CVE List v5 dataset)
 6. Configurar proxies/WAF para bloquear CR/LF em headers e parâmetros, mas não confiar apenas neles.
 7. Sanitizar logs (escapar newlines) e nunca usar entrada do usuário como nome de header.
 8. Exemplo Java:
+
 ```java
 private static final Pattern CRLF = Pattern.compile("[\\r\\n\\u0000]");
 
@@ -185,8 +199,9 @@ public void redirect(HttpServletResponse res, String target) throws IOException 
     res.setHeader("Location", target);
 }
 ```
-9. Testar respostas com `curl -i` e inspecionar headers/corpo após cada entrada.
+
+1. Testar respostas com `curl -i` e inspecionar headers/corpo após cada entrada.
 
 ## Sources
-- Colecao de payloads CRLF (crlf.txt) -- 63 payloads cobrindo encoding bypass, response splitting, header injection e cookie injection.
 
+- Colecao de payloads CRLF (crlf.txt) -- 63 payloads cobrindo encoding bypass, response splitting, header injection e cookie injection.

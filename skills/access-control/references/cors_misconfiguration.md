@@ -10,9 +10,11 @@ vrt_id: "broken_authentication_and_session_management.authentication_bypass.othe
 ---
 
 ## Summary
+
 Política de CORS que reflete origens arbitrárias ou confia em subdomínios comprometidos, combinada com credenciais, permite que um site malicioso leia respostas autenticadas e execute ações em nome da vítima.
 
 ## Description
+
 O Same-Origin Policy (SOP) impede que `https://evil.com` leia respostas de `https://alvo.com`. O CORS relaxa essa regra por meio de cabeçalhos `Access-Control-Allow-Origin` (ACAO), `Access-Control-Allow-Credentials` (ACAC) e `Access-Control-Allow-Methods/Headers`. A configuração é insegura quando:
 
 - Reflete o header `Origin` sem validação (`ACAO: <Origin>`).
@@ -25,6 +27,7 @@ O Same-Origin Policy (SOP) impede que `https://evil.com` leia respostas de `http
 O impacto depende de o endpoint retornar dados sensíveis e de o navegador enviar cookies (`credentials: include`). Sem credenciais, o atacante ainda pode ler dados públicos ou de APIs com token no header, se conseguir induzir a vítima a executar o fetch.
 
 ## Impact
+
 - Leitura cross-origin de dados autenticados: perfil, e-mail, tokens, faturas, mensagens, dados de outros usuários.
 - Ações state-changing em nome da vítima (alterar e-mail/senha, criar chaves de API, transferir recursos).
 - Account takeover quando o endpoint expõe tokens ou permite troca de credenciais.
@@ -32,6 +35,7 @@ O impacto depende de o endpoint retornar dados sensíveis e de o navegador envia
 - Vazamento de dados entre tenants e violação de LGPD.
 
 ## Payloads and Bypasses
+
 ```bash
 # Reflexão básica de Origin
 curl -s -D - https://alvo.com/api/me \
@@ -58,6 +62,7 @@ curl -s -X OPTIONS https://alvo.com/api/me \
 ```
 
 PoC em navegador:
+
 ```html
 <script>
 fetch('https://alvo.com/api/me', {
@@ -71,6 +76,7 @@ fetch('https://alvo.com/api/me', {
 ```
 
 Variações de bypass de validação:
+
 ```text
 Origin: https://alvo.com.evil.com
 Origin: https://evil.com/alvo.com
@@ -86,11 +92,13 @@ Origin: https://sub.alvo.com    # se subdomain takeover/XSS
 Casos reais e mentalidade de ataque (RWBH): programas como Uber e Yahoo já tiveram políticas que refletiam origens; o atacante procura subdomínios abandonados, `Origin: null` e endpoints que retornam tokens/perfil com credenciais.
 
 ## Target Context (Crawler Hints)
+
 - **Parâmetros comuns:** `Origin` (header), `callback`, `redirect_uri`, `return_url`.
 - **Paths comuns:** `/api/*`, `/api/v1/user`, `/api/me`, `/graphql`, `/oauth/token`, `/admin/api/*`.
 - **Sinais:** `ACAO` refletindo `Origin`; `ACAC: true`; `ACAO: *` em endpoint autenticado; `Vary: Origin` ausente; métodos `PUT/DELETE` liberados.
 
 ## Escalation Techniques
+
 CORS misconfiguration raramente e o objetivo final -- e o mecanismo que permite ao atacante ler dados cross-origin e pivotar para ataques de maior impacto:
 
 - **Roubo de dados autenticados:** se `Access-Control-Allow-Credentials: true` com origem refletida, uma pagina maliciosa le respostas autenticadas (tokens, PII, dados financeiros) via `fetch` com `credentials: 'include'`. O livro (Bug Bounty Bootcamp, Cap. 19) descreve como o atacante hospeda script que exfiltra a resposta para servidor proprio.
@@ -102,6 +110,7 @@ CORS misconfiguration raramente e o objetivo final -- e o mecanismo que permite 
 - **Automatizacao e coleta em massa:** o livro (Cap. 19) orienta avaliar: "can you harvest large amounts of user data by automating the exploitation of the SOP bypass?" -- automatizar a exfiltracao de dados de multiplos usuarios amplifica a severidade.
 
 ## Hunting Methodology
+
 Processo passo a passo para identificar CORS misconfiguration, baseado no Cap. 19 (Bug Bounty Bootcamp):
 
 1. **Identificar tecnicas de relaxamento de SOP:** ao navegar a aplicacao com proxy (Burp/ZAP), procurar por respostas contendo `Access-Control-Allow-Origin`. O livro orienta verificar tambem se a pagina usa `postMessage()` (inspecionar Event Listeners no DevTools) ou JSONP (`<script src="...?callback=...">`).
@@ -113,6 +122,7 @@ Processo passo a passo para identificar CORS misconfiguration, baseado no Cap. 1
 7. **Checar cache poisoning:** verificar se a resposta inclui `Vary: Origin`; se nao, testar se a resposta com ACAO refletido e cacheada por CDN/proxy, amplificando o impacto para todos os visitantes.
 
 ## False Positive Indicators
+
 Sinais de que a misconfiguracao CORS detectada pelo scanner **nao e exploravel**:
 
 - **`ACAO: *` sem credenciais:** o livro (Cap. 19) explica que `Access-Control-Allow-Origin: *` nao e exploravel porque "CORS doesn't allow credentials [...] to be sent with requests to these pages [...] no private information can be accessed." Navegadores bloqueiam cookies e headers de autenticacao nesse cenario.
@@ -135,6 +145,7 @@ Sinais de que a misconfiguracao CORS detectada pelo scanner **nao e exploravel**
 Fonte: cvelistV5 (MITRE CVE List v5 dataset)
 
 ## Recommendation
+
 1. Usar allowlist explícita de origens exatas (esquema + host + porta), nunca reflexão crua ou regex permissiva.
 2. Não combinar `Access-Control-Allow-Origin: *` com credenciais; para APIs públicas sem credenciais, `*` é aceitável.
 3. Rejeitar `Origin: null` e origens desconhecidas com resposta sem cabeçalhos CORS.
@@ -143,6 +154,7 @@ Fonte: cvelistV5 (MITRE CVE List v5 dataset)
 6. Limitar métodos e headers ao necessário; não liberar `Authorization` para origens não confiáveis.
 7. Preferir tokens no header `Authorization` a cookies para APIs cross-origin; se usar cookies, exigir `SameSite=Lax/Strict` e CSRF token.
 8. Exemplo Spring:
+
 ```java
 @Bean
 CorsConfigurationSource corsConfigurationSource() {
@@ -156,5 +168,5 @@ CorsConfigurationSource corsConfigurationSource() {
     return s;
 }
 ```
-9. Monitorar subdomínios e remover registros DNS órfãos para evitar bypass via subdomain takeover.
 
+1. Monitorar subdomínios e remover registros DNS órfãos para evitar bypass via subdomain takeover.

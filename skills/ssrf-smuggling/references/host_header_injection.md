@@ -10,12 +10,15 @@ vrt_id: "server_security_misconfiguration.host_header_injection"
 ---
 
 ## Summary
+
 A aplicação confia no header `Host` (ou em `X-Forwarded-Host`) para gerar links, redirecionamentos e URLs absolutas, permitindo password reset poisoning, cache poisoning, SSRF e bypass de roteamento.
 
 ## Description
+
 O header `Host` indica o domínio usado pelo cliente. Atrás de proxies e balanceadores, headers como `X-Forwarded-Host`, `X-Forwarded-Server`, `Forwarded` e `X-Original-URL` podem ser repassados. Quando a aplicação usa esses valores para construir URLs (links de reset, callbacks, webhooks, canonical, redirects) sem validar contra o domínio canônico, o atacante controla o destino.
 
 Cenários clássicos:
+
 - **Password reset poisoning:** o link enviado por e-mail aponta para o host do atacante, que captura o token.
 - **Cache poisoning:** resposta com host injetado é cacheada e servida a outras vítimas.
 - **SSRF/routing bypass:** proxy usa o header para escolher backend interno.
@@ -24,6 +27,7 @@ Cenários clássicos:
 - **Virtual host enumeration:** revela vhosts internos e painéis administrativos.
 
 ## Impact
+
 - Account takeover via roubo de token de reset de senha.
 - Envenenamento de cache e distribuição de conteúdo malicioso.
 - Acesso a serviços internos e bypass de regras de proxy/WAF.
@@ -31,6 +35,7 @@ Cenários clássicos:
 - Impacto HIGH; CRITICAL quando leva a account takeover em massa.
 
 ## Payloads and Bypasses
+
 ```http
 GET /password/reset HTTP/1.1
 Host: evil.com
@@ -80,6 +85,7 @@ Host: alvo.com:443
 ```
 
 Teste de password reset:
+
 ```bash
 curl -s -X POST https://alvo.com/api/password/reset \
   -H 'Host: evil.com' \
@@ -91,11 +97,13 @@ curl -s -X POST https://alvo.com/api/password/reset \
 Casos reais e mentalidade de ataque (RWBH): Shopify (password reset poisoning) e Uber (links absolutos) ilustram o desvio de token via `Host`/`X-Forwarded-Host`; o atacante procura fluxos que geram links absolutos e cache.
 
 ## Target Context (Crawler Hints)
+
 - **Parâmetros comuns:** headers `Host`, `X-Forwarded-Host`, `X-Forwarded-Server`, `X-Forwarded-Proto`, `X-Original-URL`, `X-Rewrite-URL`, `Forwarded`, `X-Host`.
 - **Paths comuns:** `/password/reset`, `/forgot-password`, `/account/reset`, `/login`, `/redirect`, `/webhook`, `/callback`, `/api/*`, `/admin`.
 - **Sinais:** links absolutos gerados com Host; `Location` refletindo Host; cache de páginas com host; vhosts diferentes; erros de proxy.
 
 ## Escalation Techniques
+
 Host header injection raramente e o fim -- e o vetor para ataques de alto impacto:
 
 - **Password reset poisoning:** o cenario classico: o atacante envia request de reset com `Host: evil.com` e o link enviado por e-mail aponta para o dominio do atacante, capturando o token de reset. Combinado com endpoints sem rate limiting, permite account takeover em massa. O livro (Bug Bounty Bootcamp, Cap. 13) descreve como servidores confiam em headers para construir URLs.
@@ -106,6 +114,7 @@ Host header injection raramente e o fim -- e o vetor para ataques de alto impact
 - **Encadeamento com open redirect:** o livro (Cap. 7) descreve como open redirects potencializam host header injection -- o atacante redireciona a vitima atraves de URL confiavel para capturar tokens via referrer. Uma allowlist de SSRFs pode ser contornada por open redirect no dominio permitido (Cap. 13).
 
 ## Hunting Methodology
+
 Processo passo a passo para identificar host header injection, adaptado dos Cap. 7 e 13 (Bug Bounty Bootcamp):
 
 1. **Mapear funcionalidades que geram links absolutos:** identificar endpoints de password reset, e-mail verification, webhooks, callbacks, canonical URLs, e qualquer pagina que construa URLs completas. O livro (Cap. 13) destaca que features de proxy, webhook e upload sao os alvos mais comuns para SSRF, e host header injection compartilha a mesma superficie.
@@ -117,6 +126,7 @@ Processo passo a passo para identificar host header injection, adaptado dos Cap.
 7. **Testar vhost enumeration:** enviar diferentes valores de Host para descobrir vhosts internos e paineis administrativos. Respostas diferentes (200 vs 404/403) indicam vhosts existentes. O livro (Cap. 13) explica como usar diferencas em tempo de resposta e status codes para mapear a rede interna.
 
 ## False Positive Indicators
+
 Sinais de que o host header injection detectado pelo scanner **nao e exploravel**:
 
 - **Host refletido apenas em paginas informativas:** o Host aparece em mensagens de erro ou paginas de debug, mas nao e usado para construir links, cookies, ou redirecionamentos -- sem impacto funcional.
@@ -139,6 +149,7 @@ Sinais de que o host header injection detectado pelo scanner **nao e exploravel*
 Fonte: cvelistV5 (MITRE CVE List v5 dataset)
 
 ## Recommendation
+
 1. Validar `Host` contra allowlist de domínios canônicos; rejeitar hosts desconhecidos com 400.
 2. Não confiar em `X-Forwarded-Host`/`X-Forwarded-Server` para construir URLs; usar configuração estática (`app.base-url`) ou o host validado.
 3. Configurar o proxy para sobrescrever headers de forwarding e não repassar valores do cliente.
@@ -147,6 +158,7 @@ Fonte: cvelistV5 (MITRE CVE List v5 dataset)
 6. Aplicar `Vary` e chaves de cache que incluam o host canônico; não cachear respostas com Host refletido.
 7. Desabilitar roteamento por `X-Original-URL`/`X-Rewrite-URL` no edge.
 8. Exemplo Nginx:
+
 ```nginx
 server {
     listen 443 ssl;
@@ -156,7 +168,9 @@ server {
     proxy_set_header X-Forwarded-Host "";
 }
 ```
-9. Exemplo Java/Spring:
+
+1. Exemplo Java/Spring:
+
 ```java
 private static final Set<String> ALLOWED = Set.of("alvo.com", "www.alvo.com");
 
@@ -170,4 +184,5 @@ public class HostFilter extends OncePerRequestFilter {
     }
 }
 ```
-10. Monitorar hosts anômalos, tentativas de reset com Host externo e picos de tokens inválidos.
+
+1. Monitorar hosts anômalos, tentativas de reset com Host externo e picos de tokens inválidos.

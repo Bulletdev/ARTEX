@@ -10,9 +10,11 @@ vrt_id: "sensitive_data_exposure.api_endpoints"
 ---
 
 ## Summary
+
 API endpoints extracted from client-side JavaScript bundles reveal backend attack surface including undocumented, admin, and internal endpoints not visible through crawling.
 
 ## Description
+
 JavaScript bundles frequently contain hardcoded API endpoint paths in fetch(), $fetch(), axios, and XMLHttpRequest calls. Static analysis of these bundles reveals:
 
 - REST API paths (e.g. /api/v1/swaps/new-exchange, /api/admin/users)
@@ -24,13 +26,16 @@ JavaScript bundles frequently contain hardcoded API endpoint paths in fetch(), $
 These endpoints expand the attack surface beyond what a crawler discovers and often include endpoints with missing authentication, broken access control, or sensitive data exposure.
 
 ## Impact
+
 - Discovery of undocumented or admin-only API endpoints
 - Identification of endpoints with missing authentication
 - Mapping of full API surface for automated fuzzing
 - Discovery of deprecated but still-active endpoints
 
 ## Payloads and Bypasses
+
 Padroes de deteccao de endpoints em JS:
+
 ```javascript
 // fetch() calls
 fetch("/api/v1/users", { method: "POST", headers: { "Authorization": "Bearer " + token } })
@@ -60,6 +65,7 @@ createServerReference("abc123hash", "deleteAccount")
 ```
 
 Extracao via CLI:
+
 ```bash
 # Extrair fetch/axios calls de JS bundles
 curl -s https://target/_next/static/chunks/*.js | grep -oE 'fetch\(["'"'"'`][^"'"'"'`]+["'"'"'`]'
@@ -81,6 +87,7 @@ grep -oE '["'"'"'](\/[a-zA-Z0-9_?&=\/\-#.]*?)["'"'"']' all_bundles.js | sort -u 
 ```
 
 Padroes especificos de framework:
+
 ```javascript
 // Next.js API routes
 // /pages/api/ -> /api/ endpoints
@@ -100,6 +107,7 @@ Padroes especificos de framework:
 ```
 
 ## Target Context (Crawler Hints)
+
 - **Parameters:** `id`, `userId`, `slug`, `action`, `method`, `batch`, `query`, `input`, `variables`
 - **Paths:** `/api/*`, `/api/v1/*`, `/api/v2/*`, `/api/admin/*`, `/api/internal/*`, `/trpc/*`, `/api/uploadthing`, `/graphql`, `/_next/data/*`
 
@@ -114,6 +122,7 @@ Padroes especificos de framework:
 | CVE-2021-43798 | Grafana | 2021 | Endpoints internos de plugin revelados no frontend JS permitem path traversal e leitura de arquivos | Internal endpoint exposure |
 
 ## Escalation Techniques
+
 - **IDOR em endpoints descobertos:** endpoints como `/api/users/{id}/profile` extraidos de JS permitem testar acesso horizontal/vertical substituindo IDs -- frequentemente sem verificacao de autorizacao.
 - **Admin endpoint sem auth:** endpoints como `/api/admin/users`, `/api/internal/config` descobertos em JS podem estar acessiveis sem autenticacao se o controle de acesso depende apenas de nao estar linkado na UI.
 - **tRPC procedure enumeration:** hooks tRPC como `admin.deleteUser.useMutation` revelam procedures sensiveis -- invocar diretamente via POST `/trpc/admin.deleteUser?batch=1`.
@@ -123,6 +132,7 @@ Padroes especificos de framework:
 - **GraphQL introspection:** se `/graphql` e descoberto em bundle, testar `{__schema{types{name,fields{name}}}}` para mapear todo o schema -- mesmo com introspection desabilitado, queries no bundle revelam tipos e campos.
 
 ## Hunting Methodology
+
 1. Baixar todos os JS bundles da aplicacao (incluindo lazy-loaded chunks via JsBundleDiscovery).
 2. Buscar por padroes de chamada HTTP: `fetch(`, `$fetch(`, `axios.`, `.open(` em cada bundle.
 3. Extrair o path e method de cada chamada -- classificar como autenticado (tem Authorization header) ou nao-autenticado.
@@ -133,6 +143,7 @@ Padroes especificos de framework:
 8. Alimentar todos os paths descobertos no DiscoveredPaths para que modulos downstream (SSRF, SQLi, XSS) testem contra eles.
 
 ## False Positive Indicators
+
 - Endpoint descoberto tem autenticacao server-side funcional (retorna 401/403 sem credenciais validas) -- e info disclosure mas nao vulnerabilidade de acesso.
 - Endpoints sao de API publica documentada (ex.: `/api/v1/products` em e-commerce) -- nao e exposicao de superficie interna.
 - tRPC procedures sao read-only e publicas por design (ex.: `product.list.useQuery`) -- nao ha impacto de seguranca.
@@ -142,6 +153,7 @@ Padroes especificos de framework:
 - Rotas de SPA client-side (ex.: `/dashboard`, `/settings`) que nao correspondem a endpoints de API backend -- sao rotas de navegacao, nao superficie de ataque.
 
 ## Recommendation
+
 1. Implementar autenticacao e autorizacao server-side em TODOS os endpoints de API, independente de estarem ou nao linkados na UI.
 2. Usar code splitting para evitar que endpoints admin/internal sejam incluidos em bundles publicos -- imports dinamicos isolam codigo privilegiado.
 3. Remover codigo de API client nao utilizado dos bundles de producao -- tree shaking e dead code elimination devem ser configurados corretamente.

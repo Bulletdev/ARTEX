@@ -10,9 +10,11 @@ vrt_id: "server_security_misconfiguration.websocket_security"
 ---
 
 ## Summary
+
 Endpoints WebSocket sem validacao de Origin, sem autenticacao ou usando protocolo nao criptografado (ws://) permitem conexoes cross-origin maliciosas, acesso nao autenticado a dados real-time e interceptacao de trafego via MITM.
 
 ## Description
+
 WebSocket e um protocolo full-duplex sobre TCP que permite comunicacao bidirecional persistente entre cliente e servidor. Vulnerabilidades comuns:
 
 - **Cross-Site WebSocket Hijacking (CSWSH):** quando o servidor nao valida o header `Origin` durante o handshake, um site malicioso pode estabelecer conexao WebSocket com o alvo em nome do usuario logado (similar a CSRF). O atacante recebe dados real-time e pode enviar comandos.
@@ -26,6 +28,7 @@ Deteccao: o modulo envia requests HTTP com headers de WebSocket upgrade (`Connec
 Paths comuns de WebSocket: `/ws`, `/websocket`, `/socket.io`, `/sockjs`, `/hub`, `/signalr`, `/cable`, `/realtime`, `/stream`, `/events`, `/graphql`.
 
 ## Impact
+
 - Cross-Site WebSocket Hijacking -- roubo de dados real-time e execucao de acoes em nome do usuario.
 - Acesso nao autenticado a streams de dados sensiveis (mensagens, notificacoes, transacoes).
 - Interceptacao de trafego via MITM em conexoes ws:// (nao criptografadas).
@@ -34,6 +37,7 @@ Paths comuns de WebSocket: `/ws`, `/websocket`, `/socket.io`, `/sockjs`, `/hub`,
 - Bypass de CORS e same-origin policy (WebSocket nao e restrito por CORS nativo do browser).
 
 ## Payloads and Bypasses
+
 ```javascript
 // -- Cross-Site WebSocket Hijacking (CSWSH) PoC --
 // Hospedar em https://evil.com e abrir com vitima logada no alvo
@@ -88,7 +92,7 @@ ws.onmessage = function(e) {
 </script>
 ```
 
-```
+```html
 
 ```html
 <!-- CSWSH via null Origin (sandboxed iframe com srcdoc) -->
@@ -135,6 +139,7 @@ websocat --origin https://evil.com wss://alvo.com/ws
 ```
 
 ## Target Context (Crawler Hints)
+
 - **Parametros comuns:** nenhum (probe de WebSocket endpoints).
 - **Paths comuns:** `/ws`, `/websocket`, `/socket.io`, `/sockjs`, `/hub`, `/signalr`, `/cable`, `/realtime`, `/stream`, `/events`, `/graphql`.
 - **Sinais:** resposta 101 Switching Protocols; resposta 426 Upgrade Required; socket.io retornando JSON com `sid`; frameworks real-time (Socket.IO, SignalR, ActionCable, Phoenix Channels); presenca de `Upgrade: websocket` em headers de resposta.
@@ -149,6 +154,7 @@ websocat --origin https://evil.com wss://alvo.com/ws
 | CVE-2024-22243 | Spring Framework | 2024 | URL parsing inconsistency em WebSocket endpoints permite bypass de validacao de Origin | Origin bypass |
 
 ## Escalation Techniques
+
 - **Cross-Site WebSocket Hijacking (CSWSH):** hospedar pagina maliciosa que abre WebSocket para o alvo usando cookies/sessao da vitima. O atacante recebe todos os dados em real-time e pode enviar comandos em nome do usuario.
 - **Exfiltracao de dados real-time:** via CSWSH, assinar channels sensiveis (admin, notifications, transactions) e capturar dados continuamente enquanto a vitima estiver logada.
 - **Injecao de comandos:** se o backend processa mensagens WebSocket sem sanitizacao, enviar payloads de command injection, SQL injection ou SSTI diretamente via canal WS.
@@ -163,6 +169,7 @@ websocat --origin https://evil.com wss://alvo.com/ws
 - **Subdomain Origin bypass:** servidores que validam Origin com `contains()` ou `startsWith()` ao inves de match exato podem ser bypassados com `Origin: https://target.com.evil.com` ou `Origin: https://evil-target.com`.
 
 ## Hunting Methodology
+
 1. Identificar endpoints WebSocket no HTML e JS do alvo: buscar `ws://`, `wss://`, `new WebSocket(`, `socket.io`, `sockjs`, `signalr`, `ActionCable` no source code.
 2. Interceptar requests no proxy (Burp Suite WebSocket tab, mitmproxy) e identificar o handshake: request com `Connection: Upgrade` + `Upgrade: websocket`.
 3. Testar conexao sem autenticacao: remover cookies e tokens do upgrade request e verificar se a conexao e aceita e retorna dados.
@@ -172,6 +179,7 @@ websocat --origin https://evil.com wss://alvo.com/ws
 7. Testar injection nas mensagens: payloads XSS, SQLi e command injection em campos de texto enviados via WebSocket.
 
 ## False Positive Indicators
+
 - Servidor aceita `Origin` arbitrario no handshake mas exige token de autenticacao no primeiro message enviado (auth pos-handshake) -- a conexao TCP e aceita mas nenhum dado e retornado sem auth.
 - `ws://` usado apenas em ambiente de desenvolvimento (localhost, 127.0.0.1) -- nao e vulneravel em producao se wss:// e usado la.
 - Endpoint responde ao upgrade com 101 mas fecha a conexao imediatamente sem enviar dados -- pode ser health check ou fallback.
@@ -191,6 +199,7 @@ websocat --origin https://evil.com wss://alvo.com/ws
 | #862835 | Nuri | 40 | $0 | GraphQL introspection via WS nao autenticado |
 
 ## Recommendation
+
 1. Validar o header `Origin` server-side antes de aceitar o WebSocket upgrade. Usar allowlist explicita de origens confiáveis.
 2. Exigir autenticacao (JWT ou session token) no handshake WebSocket, antes de aceitar a conexao -- nao depois.
 3. Usar wss:// (WebSocket sobre TLS) para todas as conexoes. Redirecionar ws:// para wss:// e enforcar HSTS.

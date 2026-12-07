@@ -32,7 +32,7 @@ Services that should never face the internet without authentication:
 | Consul | 8500 | `curl HOST:8500/v1/catalog/services` |
 | etcd | 2379 | `curl HOST:2379/v2/keys/` |
 
-### Escalation paths
+### Exposed Escalation paths
 
 - **Redis -> RCE:** `CONFIG SET dir /var/spool/cron/` + write crontab, or `MODULE LOAD` with malicious .so
 - **Docker API -> host RCE:** create privileged container with host `/` bind mount
@@ -132,7 +132,7 @@ Ref: `references/subdomain_takeover.md`
 4. Match fingerprint against table above
 5. Prioritize: dev, staging, test, beta, old, legacy, demo, uat, sandbox
 
-### Escalation paths
+### SubTakeover Escalation paths
 
 - **Cookie theft:** if cookies use `Domain=.target.com`, the taken-over subdomain reads session cookies
 - **CSP bypass:** if CSP trusts `*.target.com`, the subdomain injects scripts into the main domain
@@ -159,7 +159,7 @@ curl -s https://target | grep -oE 'https?://[^ "]+\.(herokuapp\.com|ondigitaloce
 
 Claimable cloud platforms: `.ondigitalocean.app`, `.herokuapp.com`, `.vercel.app`, `.netlify.app`, `.railway.app`, `.onrender.com`, `.fly.dev`, `.web.app`, `.pages.dev`, `.azurewebsites.net`
 
-### Verification
+### DanglingBackend Verification
 
 ```bash
 dig +short backend.example.com          # NXDOMAIN = claimable
@@ -295,7 +295,7 @@ curl -sI https://target/ | grep -iE 'x-amz-|x-goog-|x-ms-|x-azure-'
 
 Ref: `references/email_security.md`
 
-### Verification
+### Email Verification
 
 ```bash
 # SPF

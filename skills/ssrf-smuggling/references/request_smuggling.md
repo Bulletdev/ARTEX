@@ -10,9 +10,11 @@ vrt_id: "server_security_misconfiguration.http_request_smuggling"
 ---
 
 ## Summary
+
 Discordância entre proxy e backend na interpretação de `Content-Length` e `Transfer-Encoding` permite contrabandear requisições, sequestrar respostas, envenenar cache e bypassar autenticação.
 
 ## Description
+
 Request smuggling explora parsers HTTP divergentes. O front-end (CDN/proxy) e o back-end podem interpretar de forma diferente headers ambíguos, fazendo com que parte de uma requisição seja tratada como o início da próxima. O ataque depende de uma fronteira de parser -- qualquer hop onde dois componentes discordam sobre onde uma mensagem termina e a próxima começa.
 
 ### Variantes clássicas (CL vs TE)
@@ -81,6 +83,7 @@ Request smuggling explora parsers HTTP divergentes. O front-end (CDN/proxy) e o 
 Consequências incluem bypass de autenticação, acesso a endpoints internos, roubo de sessão, XSS em cache e DoS.
 
 ## Impact
+
 - Sequestro de requisições/respostas de outros usuários e roubo de sessão.
 - Bypass de controles de acesso e WAF.
 - Envenenamento de cache com conteúdo malicioso.
@@ -89,6 +92,7 @@ Consequências incluem bypass de autenticação, acesso a endpoints internos, ro
 - Impacto CRITICAL.
 
 ## Payloads and Bypasses
+
 ```http
 # CL.TE
 POST / HTTP/1.1
@@ -133,6 +137,7 @@ x=1
 ```
 
 Variações de ofuscação de `Transfer-Encoding`:
+
 ```text
 Transfer-Encoding: chunked
 Transfer-Encoding : chunked
@@ -253,6 +258,7 @@ GET /admin HTTP/1.1\r\nHost: alvo.com\r\n\r\n
 ```
 
 Bypasses e testes:
+
 ```text
 - Prefixos de proxy: /, //, /./, /%2e/
 - Diferentes versões HTTP/1.0 e HTTP/1.1
@@ -271,6 +277,7 @@ Bypasses e testes:
 ```
 
 Ferramentas:
+
 ```bash
 # Burp Suite: HTTP Request Smuggler (extensao)
 # Turbo Intruder (pause-based, timing probes)
@@ -294,6 +301,7 @@ A pesquisa moderna de request smuggling foi sistematizada pelo PortSwigger Resea
 | 2025 | **HTTP/1.1 Must Die** | TE.0/dechunking, TRACE-assisted desync, chunked parser differentials, h2c smuggling, HTTP/3 connection contamination |
 
 **Refs:**
+
 - [Desync Reborn](https://portswigger.net/research/http-desync-attacks-request-smuggling-reborn)
 - [HTTP/2: The Sequel](https://portswigger.net/research/http2)
 - [Browser-Powered](https://portswigger.net/research/browser-powered-desync-attacks)
@@ -352,6 +360,7 @@ TE.0 request smuggling afetando milhares de sites no Google Cloud. Edge dechunka
 Pesquisa demonstrando divergências de parser em chunk extensions, terminadores e trailers. Variantes TERM.EXT, EXT.TERM, TERM.SPILL e SPILL.TERM exploram diferenças na interpretação de onde o chunked body termina.
 
 **Refs:**
+
 - [Funky chunks: abusing ambiguous chunked parsing](https://w4ke.info/2025/06/18/funky-chunks.html)
 - [Funky chunks addendum: trailer and terminator variants](https://w4ke.info/2025/10/29/funky-chunks-2.html)
 
@@ -383,9 +392,11 @@ Detectar request smuggling requer identificar a fronteira de parser (proxy/CDN/o
 ### 1. Hipótese de arquitetura
 
 Identificar a cadeia de componentes entre o cliente e o backend:
+
 ```text
 Cliente -> CDN (Cloudflare/Akamai/Fastly) -> Proxy reverso (Nginx/HAProxy/Envoy) -> Backend (app)
 ```
+
 Cada transição de hop é uma fronteira de parser candidata. Coletar evidências: headers `Server`, `Via`, `X-Cache`, `X-Served-By`, `X-Forwarded-For`, fingerprinting de respostas de erro.
 
 ### 2. Baseline validation
@@ -416,10 +427,13 @@ Monitorar headers `Age`, `X-Cache` (HIT/MISS), `Cache-Control`. Se uma requisiç
 - **Servidor fecha conexão:** se o servidor fecha a conexão após o probe (sem keep-alive), não há desync -- o body residual é descartado.
 
 ## Target Context (Crawler Hints)
+
 - **Parâmetros comuns:** headers `Content-Length`, `Transfer-Encoding`, `Connection`, `Host`, `X-Forwarded-*`; body POST.
 - **Paths comuns:** qualquer endpoint atrás de proxy/CDN, especialmente `/`, `/login`, `/api/*`, `/graphql`, `/admin`.
 - **Sinais:** respostas 400/501 inconsistentes; `Age`/`X-Cache`; proxy/backend diferentes; conexões keep-alive reutilizadas; comportamento divergente com TE ofuscado.
+
 ## Escalation Techniques
+
 Request smuggling e uma primitiva de ataque poderosa -- o desync em si nao e o objetivo, mas sim o que ele permite:
 
 - **Hijack de sessao via response queue poisoning:** apos desalinhar a fila de respostas, a resposta destinada a vitima (contendo Set-Cookie, tokens, dados) e entregue ao atacante, e vice-versa. Permite account takeover sem interacao da vitima.
@@ -434,13 +448,14 @@ Request smuggling e uma primitiva de ataque poderosa -- o desync em si nao e o o
 A mentalidade geral do livro Bug Bounty Bootcamp (Cap. 1-5) se aplica: ao encontrar um desync, o proximo passo e sempre encadear com outros bugs para maximizar impacto. Um CL.TE sozinho e tecnico; CL.TE + cache poisoning + XSS e CRITICAL.
 
 ## Hunting Methodology
+
 Processo passo a passo para identificar request smuggling:
 
 1. **Mapear a arquitetura:** identificar a cadeia de componentes (CDN, proxy reverso, backend). Coletar evidencias via headers `Server`, `Via`, `X-Cache`, `X-Served-By`, fingerprinting de paginas de erro. Cada transicao de hop e uma fronteira de parser candidata.
 2. **Estabelecer baseline:** enviar requisicao normal e medir round-trip time. O baseline confirma que o servidor responde em tempo razoavel e que timeouts nos probes sao anomalias reais.
 3. **Testar timing differential (CL.TE):** enviar requisicao com `Content-Length` e `Transfer-Encoding: chunked` simultaneos, onde o chunked body termina prematuramente. Se o backend usa TE e espera mais dados, o timeout sera significativamente maior que o baseline.
 4. **Testar timing differential (TE.CL):** inverter -- `Content-Length` curto e chunked body completo. Se o backend usa CL e ignora o restante, a resposta e rapida; se o frontend usa TE, o timing diverge.
-5. **Testar ofuscacao de TE:** experimentar variantes como `Transfer-Encoding: xchunked`, `Transfer-Encoding:	chunked`, TE duplicado, `Transfer-Encoding: chunked, identity`. Parsers diferentes reagem de forma diferente a ofuscacao.
+5. **Testar ofuscacao de TE:** experimentar variantes como `Transfer-Encoding: xchunked`, `Transfer-Encoding: chunked`, TE duplicado, `Transfer-Encoding: chunked, identity`. Parsers diferentes reagem de forma diferente a ofuscacao.
 6. **Testar CL.0:** enviar POST com `Content-Length` valido em endpoint que ignora body (GET-like). Se o body residual e tratado como proxima requisicao na conexao reutilizada, ha desync.
 7. **Testar H2.CL e H2.TE:** se o frontend aceita HTTP/2, testar smuggling via downgrade -- manipular pseudo-headers e `content-length`/`transfer-encoding` no frame HTTP/2.
 8. **Response counting:** enviar unica requisicao com body contendo segunda requisicao embutida. Se o servidor retorna duas respostas HTTP, ha desync confirmado.
@@ -448,6 +463,7 @@ Processo passo a passo para identificar request smuggling:
 10. **Automatizar com ferramentas:** usar HTTP Request Smuggler (Burp), Turbo Intruder para timing probes, e h2cSmuggler para h2c upgrade. A abordagem de fuzzing (Cap. 25 do livro) se aplica -- gerar probes automaticamente e monitorar anomalias de timing/resposta.
 
 ## False Positive Indicators
+
 Sinais de que o probe de smuggling do scanner **nao indica desync real**:
 
 - **Path direto ao backend (sem proxy):** se a requisicao vai direto ao backend sem passar por proxy/CDN, timeouts podem ser comportamento normal do servidor, nao desync. Verificar a presenca de intermediarios antes de reportar.
@@ -472,6 +488,7 @@ Sinais de que o probe de smuggling do scanner **nao indica desync real**:
 | CVE-2019-18277 | HAProxy | 2019 | Transfer-Encoding com caracteres especiais antes de chunked nao reconhecido pelo proxy -- backend processa como chunked | TE Obfuscation |
 
 ## Recommendation
+
 1. Usar HTTP/2 de ponta a ponta e rejeitar downgrades ambíguos; se houver conversão H2→H1, normalizar headers.
 2. Rejeitar requisições com `Content-Length` e `Transfer-Encoding` simultâneos, ou com TE duplicado/ofuscado.
 3. Configurar proxy e backend com o mesmo parser e versão; nunca confiar em bibliotecas divergentes.
@@ -481,13 +498,15 @@ Sinais de que o probe de smuggling do scanner **nao indica desync real**:
 7. Bloquear métodos/headers anômalos no WAF como defesa em profundidade, sem depender dele.
 8. Monitorar respostas 400/501, filas anormais e requisições com TE ofuscado; alertar sobre picos.
 9. Exemplo Nginx:
+
 ```nginx
 # Rejeitar TE + CL e TE duplicado
 if ($http_transfer_encoding ~* "chunked") { set $te 1; }
 if ($http_content_length != "") { set $cl 1; }
 if ($te$cl = "11") { return 400; }
 ```
-10. Validar a correção com testes de regressão usando Burp Smuggler e monitoramento de fila.
+
+1. Validar a correção com testes de regressão usando Burp Smuggler e monitoramento de fila.
 
 ## References
 

@@ -10,9 +10,11 @@ vrt_id: "server_security_misconfiguration.insecure_deserialization"
 ---
 
 ## Summary
+
 Dados serializados controlados pelo usuario sao desserializados sem validacao, permitindo execucao remota de codigo (RCE) via gadget chains em Java (ObjectInputStream), PHP (unserialize), Python (pickle), .NET (BinaryFormatter/ViewState) e Ruby.
 
 ## Description
+
 Desserializacao insegura ocorre quando a aplicacao reconstroi objetos a partir de dados binarios ou textuais fornecidos pelo usuario sem verificar integridade ou restringir tipos permitidos. O atacante injeta dados serializados maliciosos que, ao serem processados, executam codigo arbitrario via Property Oriented Programming (POP) gadget chains.
 
 Variantes por linguagem:
@@ -33,6 +35,7 @@ Sinais de deteccao:
 | PHP Serialized | 4F 3A | Tz |
 
 ## Impact
+
 - Execucao remota de codigo (RCE) no servidor.
 - Comprometimento completo da aplicacao e infraestrutura.
 - Leitura de arquivos sensiveis e credenciais.
@@ -41,7 +44,8 @@ Sinais de deteccao:
 - Bypass de autenticacao via manipulacao de sessao serializada.
 
 ## Payloads and Bypasses
-```
+
+```javascript
 # -- Java: malformed serialized object (Base64) --
 # Magic: 0xACED0005 -> rO0ABXNyAAFB (triggers error on deser endpoints)
 rO0ABXNyAAFB
@@ -82,6 +86,7 @@ ysoserial.exe -p ViewState -g TextFormattingRunProperties --path="/login.aspx" -
 ```
 
 ## Target Context (Crawler Hints)
+
 - **Parametros comuns:** `data`, `object`, `state`, `token`, `session`, `payload`, `viewstate`, `input`.
 - **Paths comuns:** `/invoker/JMXInvokerServlet`, `/wls-wsat/CoordinatorPortType`, `/console/`, `/jenkins/script`, `/_async/AsyncResponseService`, `/login`, `/api/`, `/api/v1/`.
 - **Sinais:** Content-Type `application/x-java-serialized-object`; parametro `__VIEWSTATE` no HTML; cookies com prefixo `rO0AB` (Java) ou `O:` (PHP); headers `Server: Apache-Coyote`, `X-Powered-By: JSF`, `JBoss`, `WebLogic`, `GlassFish`.
@@ -98,6 +103,7 @@ ysoserial.exe -p ViewState -g TextFormattingRunProperties --path="/login.aspx" -
 | CVE-2023-46604 | Apache ActiveMQ | 2023 | RCE via ClassInfo deserialization no protocolo OpenWire -- explorado in-the-wild | Java deser RCE |
 
 ## Escalation Techniques
+
 - **RCE via gadget chains:** usar ysoserial (Java), phpggc (PHP), ou pickle com `__reduce__` (Python) para executar comandos no servidor. Comecar com `whoami` ou `id` para confirmar, escalar para reverse shell.
 - **Exfiltracao de dados:** em Java, usar gadget chains que fazem DNS/HTTP lookup (URLDNS payload do ysoserial) para exfiltrar dados via out-of-band quando RCE direto nao e possivel.
 - **Manipulacao de sessao:** quando cookies contam objetos serializados sem assinatura, modificar propriedades (role, isAdmin, userId) para escalar privilegios sem executar codigo.
@@ -107,6 +113,7 @@ ysoserial.exe -p ViewState -g TextFormattingRunProperties --path="/login.aspx" -
 - **Denial of Service:** enviar objeto serializado com referencia circular ou colecao enorme para consumir memoria/CPU durante desserializacao.
 
 ## Hunting Methodology
+
 1. Identificar formato de serializacao -- procurar magic bytes em cookies, parametros e corpos de request: `rO0AB` (Java), `O:` (PHP), `gASV` (Python pickle), `__VIEWSTATE` (.NET).
 2. Decodificar valores Base64 suspeitos em cookies e parametros hidden -- comparar primeiros bytes com tabela de formatos conhecidos.
 3. Verificar Content-Type headers -- `application/x-java-serialized-object`, `application/x-java-serialized-object;class=*` indicam endpoints de desserializacao Java.
@@ -117,6 +124,7 @@ ysoserial.exe -p ViewState -g TextFormattingRunProperties --path="/login.aspx" -
 8. Para .NET, verificar se ViewState tem MAC desabilitado enviando ViewState modificado -- se a aplicacao processa sem erro, e vulneravel.
 
 ## False Positive Indicators
+
 - Base64 que decodifica para JSON, JWT ou texto plano -- nao e objeto serializado, mesmo que pareca suspeito.
 - ViewState com MAC validation habilitado (parametro `__VIEWSTATEGENERATOR` presente, ViewState termina com HMAC) -- manipulacao sera rejeitada pelo servidor.
 - Endpoint retorna erro generico (500) mas nao processa o payload -- pode ser outro tipo de erro, nao desserializacao. Confirmar com payload time-based ou out-of-band.
@@ -125,6 +133,7 @@ ysoserial.exe -p ViewState -g TextFormattingRunProperties --path="/login.aspx" -
 - Aplicacao usa desserializacao com allowlist de classes (ex.: `ValidatingObjectInputStream`) -- gadget chains padrao serao bloqueados.
 
 ## Recommendation
+
 1. Nunca usar `ObjectInputStream`, `unserialize()`, `pickle.loads()` ou `BinaryFormatter` em dados de usuario.
 2. Migrar para formatos seguros: JSON, Protocol Buffers, MessagePack.
 3. Se desserializacao for necessaria, implementar allowlist de classes (`ValidatingObjectInputStream` em Java, `allowed_classes` em PHP).

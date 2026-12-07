@@ -151,6 +151,7 @@ grep -rhoaE '([A-Z_][A-Z0-9_]*):\{name:"[^"]*",link:"/[^"]+"\}' js | head
 ```
 
 字段说明：
+
 - `runtimeMode`：`depth`（Puppeteer）、`coverage`（browser MCP）、`both`
 - `cookies[].value` 前缀：`b64json:` → base64(JSON)；`json:` → 原始 JSON；无前缀 → 字面量
 - `forward: true` 转发真实请求并改写码字段；`false` 完全离线 stub
@@ -343,6 +344,7 @@ python3 scripts/build_perm_tree.py recon/js recon/ --config recon/config.json
 ```
 
 脚本逻辑：
+
 1. 解析 `userRouteAuth={MONITOR:{url:...},...}`（含 webpack 别名 `He=o.DASHBOARD`）
 2. 用 `route_map.json` 解析 alias → 真实 path
 3. 按 code 前缀推断 parent（`MONITOR_ALERT` → `MONITOR`）
@@ -350,6 +352,7 @@ python3 scripts/build_perm_tree.py recon/js recon/ --config recon/config.json
 5. `--config` 时自动写入 `config.json` 的 `stubs` 与扩展 `routes`
 
 **按目标调整**（在脚本顶部）：
+
 - `DEFAULT_ROOTS`：顶级模块 code 列表
 - `DEFAULT_PREFIX_PARENT`：`PREFIX_` → parent 映射
 - `DEFAULT_EXTRA_PARENT`：非前缀关系的 orphan 节点

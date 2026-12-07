@@ -10,9 +10,11 @@ vrt_id: "server_security_misconfiguration.exposed_admin_interface"
 ---
 
 ## Summary
+
 Serviços de infraestrutura (Redis, Docker API, Elasticsearch, bancos, painéis administrativos) expostos à internet sem autenticação permitem leitura de dados, alteração de configuração e, frequentemente, execução remota de código.
 
 ## Description
+
 O módulo de infraestrutura procura portas comuns e faz fingerprint de serviços que não deveriam estar públicos. Exemplos de alto impacto:
 
 - **Redis (6379):** sem `requirepass`, permite `CONFIG SET dir/dbfilename` e escrita de webshell/cron, levando a RCE.
@@ -28,6 +30,7 @@ O módulo de infraestrutura procura portas comuns e faz fingerprint de serviços
 A exposição pode ser intencional (serviço público) ou acidental (security group aberto, bind `0.0.0.0`, falta de firewall). O scanner deve confirmar o serviço, versão e ausência de autenticação antes de reportar.
 
 ## Impact
+
 - RCE no host/container e comprometimento total do ambiente.
 - Dump/alteração de bancos e dados de usuários.
 - Roubo de credenciais e movimento lateral.
@@ -36,6 +39,7 @@ A exposição pode ser intencional (serviço público) ou acidental (security gr
 - Impacto CRITICAL.
 
 ## Payloads and Bypasses
+
 ```bash
 # Descoberta
 nmap -sV -p 21,22,23,25,80,443,445,1433,1521,2375,2376,3000,3306,5432,5601,6379,8080,8443,9000,9090,9200,9300,11211,27017 alvo.com
@@ -76,6 +80,7 @@ echo -e "stats\r\n" | nc alvo.com 11211
 ```
 
 Bypasses/observações:
+
 ```text
 - Portas altas e não padronizadas (6380, 9201, 2377)
 - TLS em portas de management (9443) com certificado self-signed
@@ -89,11 +94,13 @@ Bypasses/observações:
 Casos reais e mentalidade de ataque (RWBH): o padrão é usar SSRF ou scan direto para alcançar Redis/Docker/Elasticsearch sem auth; o atacante confirma o serviço, tenta credenciais default e busca escrita em filesystem/cron para RCE.
 
 ## Target Context (Crawler Hints)
+
 - **Parâmetros comuns:** não se aplica (portas/serviços); testar credenciais default e headers de auth.
 - **Portas comuns:** 21, 22, 23, 25, 80, 443, 445, 1433, 1521, 2375, 2376, 3000, 3306, 5432, 5601, 6379, 8080, 8443, 8500, 9000, 9090, 9200, 9300, 11211, 27017.
 - **Sinais:** banner com versão; ausência de auth; `0.0.0.0`; painel acessível; dados de índice; `CONFIG GET` aberto.
 
 ## Escalation Techniques
+
 - **RCE via Redis:** `CONFIG SET dir /var/spool/cron/` + `SET` + `SAVE` para escrever crontab; ou `MODULE LOAD` com .so malicioso.
 - **RCE via Docker API:** `POST /containers/create` com bind mount de `/` e exec para acessar filesystem do host.
 - **Data exfiltration via Elasticsearch:** indices sem auth permitem dump de todos os documentos; `_search` com `*` retorna tudo.
@@ -101,6 +108,7 @@ Casos reais e mentalidade de ataque (RWBH): o padrão é usar SSRF ou scan diret
 - **SSRF pivot:** combinar com SSRF para acessar servicos internos que nao estao expostos diretamente.
 
 ## Hunting Methodology
+
 1. Port scan das portas comuns de infraestrutura (Redis 6379, Docker 2375, Elasticsearch 9200, MongoDB 27017, MySQL 3306, Postgres 5432).
 2. Para cada porta aberta, tentar banner grab e identificar servico/versao.
 3. Testar credenciais default e acesso sem autenticacao.
@@ -108,6 +116,7 @@ Casos reais e mentalidade de ataque (RWBH): o padrão é usar SSRF ou scan diret
 5. Verificar se servicos de gerenciamento (Consul 8500, Kibana 5601, phpMyAdmin) estao expostos.
 
 ## False Positive Indicators
+
 - Porta aberta mas servico requer autenticacao forte (TLS mutuo, RBAC) -- exposicao existe mas nao e exploravel sem credenciais.
 - Banner visivel mas servico retorna `401`/`403` para qualquer operacao -- auth implementada.
 - Servico acessivel apenas via IP interno e scan via SSRF -- o risco e real mas depende de outro vetor.
@@ -127,6 +136,7 @@ Casos reais e mentalidade de ataque (RWBH): o padrão é usar SSRF ou scan diret
 Fonte: cvelistV5 (MITRE CVE List v5 dataset)
 
 ## Recommendation
+
 1. Fechar portas de infraestrutura na internet; usar VPN, bastion host ou private link.
 2. Bind em `127.0.0.1`/rede interna e aplicar security groups/firewall com least privilege.
 3. Exigir autenticação forte e TLS em todos os serviços de management; desabilitar default credentials.

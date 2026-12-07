@@ -10,12 +10,15 @@ vrt_id: "server_security_misconfiguration.missing_security_headers"
 ---
 
 ## Summary
+
 Ausência do header `Strict-Transport-Security` permite que o navegador continue acessando o site via HTTP, expondo usuários a SSL stripping e interceptação em redes hostis.
 
 ## Description
+
 HSTS instrui o navegador a usar somente HTTPS para um domínio por um período (`max-age`), opcionalmente incluindo subdomínios e solicitando inclusão na lista de preload dos navegadores. Sem HSTS, um atacante em posição de rede pode interceptar a primeira requisição HTTP, redirecionar para uma versão HTTP controlada e capturar credenciais/cookies antes do redirect para HTTPS (SSL stripping).
 
 A ausência é particularmente relevante em:
+
 - Domínios sem redirect 301 de HTTP para HTTPS.
 - Cookies de sessão sem `Secure`.
 - Subdomínios que ainda servem HTTP.
@@ -25,6 +28,7 @@ A ausência é particularmente relevante em:
 HSTS não protege a primeira visita (se o site nunca foi acessado via HTTPS) nem contra certificados inválidos se o usuário aceitar a exceção; por isso é complementado por preload e redirect.
 
 ## Impact
+
 - Interceptação de credenciais e cookies em redes Wi-Fi públicas/hostis.
 - SSL stripping e phishing de downgrade.
 - Vazamento de tokens em tráfego HTTP.
@@ -32,6 +36,7 @@ HSTS não protege a primeira visita (se o site nunca foi acessado via HTTPS) nem
 - Impacto LOW isoladamente; sobe quando há cookies sem `Secure` ou login em HTTP.
 
 ## Payloads and Bypasses
+
 ```bash
 # Verificar HSTS em HTTPS
 curl -sI https://alvo.com/ | grep -i strict-transport-security
@@ -50,6 +55,7 @@ curl -s -o /dev/null -w '%{http_code} %{redirect_url}\n' http://alvo.com/
 ```
 
 Configurações fracas a reportar:
+
 ```text
 Strict-Transport-Security: max-age=0
 Strict-Transport-Security: max-age=300
@@ -61,6 +67,7 @@ Cookie de sessão sem Secure/HttpOnly
 ```
 
 Bypasses/observações:
+
 ```text
 - HSTS é ignorado em HTTP; se o site não redireciona, o primeiro acesso é vulnerável
 - Subdomínio sem HSTS pode ser usado para setar cookies para o domínio pai
@@ -72,17 +79,20 @@ Bypasses/observações:
 Casos reais e mentalidade de ataque (RWBH): a mentalidade é combinar ausência de HSTS com cookies sem `Secure` e login HTTP para capturar sessão em redes hostis; o atacante procura o primeiro request antes do redirect.
 
 ## Target Context (Crawler Hints)
+
 - **Parâmetros comuns:** não se aplica (header de resposta); observar `Host`, `X-Forwarded-Proto`.
 - **Paths comuns:** `/`, `/login`, `/account`, `/admin`, `/checkout`, todos os subdomínios.
 - **Sinais:** ausência de `Strict-Transport-Security`; `max-age` curto; HTTP sem 301; cookies sem `Secure`.
 
 ## Escalation Techniques
+
 - **SSL stripping (MitM):** sem HSTS, o primeiro request HTTP pode ser interceptado em redes hostis (WiFi publico, ARP spoofing) para downgrade da conexao.
 - **Cookie theft via HTTP:** cookies sem flag `Secure` sao enviados em requests HTTP -- atacante em posicao MitM captura session cookies.
 - **Inject content via HTTP:** no request inicial antes do redirect HTTPS, atacante pode injetar JS ou redirect para phishing.
 - **Combinar com subdomains:** se `includeSubDomains` esta ausente, subdomain pode ser acessado via HTTP e servir como vetor.
 
 ## Hunting Methodology
+
 1. Verificar se `Strict-Transport-Security` esta presente nas respostas HTTPS.
 2. Avaliar `max-age`: valores menores que 31536000 (1 ano) indicam configuracao fraca.
 3. Verificar se `includeSubDomains` e `preload` estao presentes.
@@ -90,6 +100,7 @@ Casos reais e mentalidade de ataque (RWBH): a mentalidade é combinar ausência 
 5. Verificar se cookies tem flag `Secure` -- sem ela, HSTS ajuda mas nao resolve completamente.
 
 ## False Positive Indicators
+
 - Site e puramente estatico sem cookies ou dados sensiveis -- HSTS ausente e baixo risco.
 - HSTS presente com `max-age=0` -- indica remocao intencional (pode ser legítimo durante migracao).
 - Dominio esta na preload list do browser -- HSTS e aplicado pelo browser antes mesmo do primeiro request, header na resposta e redundante.
@@ -108,11 +119,15 @@ Casos reais e mentalidade de ataque (RWBH): a mentalidade é combinar ausência 
 Fonte: cvelistV5 (MITRE CVE List v5 dataset)
 
 ## Recommendation
+
 1. Enviar em todas as respostas HTTPS:
+
 ```http
 Strict-Transport-Security: max-age=31536000; includeSubDomains; preload
 ```
-2. Redirecionar todo HTTP para HTTPS com 301 antes de qualquer conteúdo:
+
+1. Redirecionar todo HTTP para HTTPS com 301 antes de qualquer conteúdo:
+
 ```nginx
 server {
     listen 80;
@@ -120,9 +135,10 @@ server {
     return 301 https://$host$request_uri;
 }
 ```
-3. Garantir que todos os subdomínios suportem HTTPS antes de usar `includeSubDomains`.
-4. Marcar cookies de sessão como `Secure`, `HttpOnly` e `SameSite=Lax/Strict`.
-5. Remover recursos mistos (HTTP dentro de HTTPS) e usar HSTS apenas após validar a cadeia completa.
-6. Solicitar inclusão na HSTS Preload List após cumprir os requisitos; manter o header por longo prazo.
-7. Não confiar em `X-Forwarded-Proto` do cliente para decidir emitir HSTS; configurar o proxy para normalizar.
-8. Monitorar expiração/regressão do header e cookies em CI.
+
+1. Garantir que todos os subdomínios suportem HTTPS antes de usar `includeSubDomains`.
+2. Marcar cookies de sessão como `Secure`, `HttpOnly` e `SameSite=Lax/Strict`.
+3. Remover recursos mistos (HTTP dentro de HTTPS) e usar HSTS apenas após validar a cadeia completa.
+4. Solicitar inclusão na HSTS Preload List após cumprir os requisitos; manter o header por longo prazo.
+5. Não confiar em `X-Forwarded-Proto` do cliente para decidir emitir HSTS; configurar o proxy para normalizar.
+6. Monitorar expiração/regressão do header e cookies em CI.

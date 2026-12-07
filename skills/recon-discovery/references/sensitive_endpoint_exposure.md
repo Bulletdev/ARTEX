@@ -10,9 +10,11 @@ vrt_id: "sensitive_data_exposure.endpoint_exposure"
 ---
 
 ## Summary
+
 Endpoints sensiveis (backups, configuracoes, repositorios Git, especificacoes API) estao acessiveis publicamente sem autenticacao, expondo dados internos, credenciais e estrutura da aplicacao.
 
 ## Description
+
 O modulo Crawler realiza probing ativo contra uma wordlist de paths criticos (API docs, admin panels, .git, .env, backups, phpinfo) e analisa JS bundles para descobrir rotas adicionais. Tambem cruza com crawlerHints do Knowledge Base de todos os modulos habilitados para expandir a superficie de probing.
 
 Dois tipos de finding sao gerados:
@@ -23,6 +25,7 @@ Dois tipos de finding sao gerados:
 A exposicao de .git e particularmente critica -- permite reconstruir o repositorio completo com historico de commits, onde credenciais frequentemente aparecem em commits antigos mesmo que removidas do HEAD atual.
 
 ## Impact
+
 - Vazamento de credenciais de banco, API keys e tokens de servico via .env, config.json, .git
 - Reconstrucao completa do codigo-fonte via .git/objects (inclui historico com segredos deletados)
 - Mapeamento total da API via OpenAPI/Swagger spec -- facilita ataques direcionados em cada endpoint
@@ -31,8 +34,10 @@ A exposicao de .git e particularmente critica -- permite reconstruir o repositor
 - Escala de acesso via admin panels sem autenticacao
 
 ## Payloads and Bypasses
+
 Paths de probing:
-```
+
+```text
 /.git/config
 /.git/HEAD
 /.git/logs/HEAD
@@ -55,7 +60,8 @@ Paths de probing:
 ```
 
 API spec discovery:
-```
+
+```text
 /swagger.json
 /swagger.yaml
 /openapi.json
@@ -72,7 +78,8 @@ API spec discovery:
 ```
 
 Admin e debug endpoints:
-```
+
+```text
 /admin
 /admin/login
 /administrator
@@ -97,7 +104,8 @@ Admin e debug endpoints:
 ```
 
 Juicy paths (complemento):
-```
+
+```text
 /.DS_Store
 /.svn
 /.wp-config.php.swp
@@ -111,6 +119,7 @@ Juicy paths (complemento):
 ```
 
 Tecnica de extracao .git:
+
 ```bash
 # Verificar exposicao
 curl -s -o /dev/null -w "%{http_code}" https://target/.git/config
@@ -129,6 +138,7 @@ git cat-file -p 26e35470d38c4d6815bc4426a862d5399f04865c
 ```
 
 ## Target Context (Crawler Hints)
+
 - **Parametros comuns:** `q`, `search`, `query`, `url`, `path`, `file`, `page`, `dir`, `folder`, `redirect`
 - **Paths comuns:** `/api/*`, `/admin`, `/.git/config`, `/.env`, `/swagger.json`, `/actuator`, `/backup`, `/phpinfo.php`, `/graphql`, `/debug`, `/console`, `/metrics`, `/healthz`, `/sitemap.xml`, `/robots.txt`
 
@@ -143,6 +153,7 @@ git cat-file -p 26e35470d38c4d6815bc4426a862d5399f04865c
 | CVE-2019-19781 | Citrix ADC/Gateway | 2019 | Path traversal expondo arquivos de configuracao sensiveis sem autenticacao | Config file exposure |
 
 ## Escalation Techniques
+
 - **Reconstrucao de repositorio via .git dump:** usar `git-dumper` para baixar todo o diretorio `.git`, depois `trufflehog`/`gitleaks` para extrair credenciais do historico de commits -- mesmo segredos removidos do HEAD atual ficam no reflog.
 - **Mapeamento total da API via spec exposta:** OpenAPI/Swagger spec revela todos os endpoints, parametros, schemas e modelos de dados -- usar para direcionar ataques em endpoints que nao sao linkados na UI (admin, internal, debug).
 - **RCE via endpoints de debug:** `phpinfo.php` revela paths e configuracao; `/console` (Werkzeug, Rails) oferece shell interativo; `/actuator/env` expoe variaveis de ambiente com credenciais.
@@ -151,6 +162,7 @@ git cat-file -p 26e35470d38c4d6815bc4426a862d5399f04865c
 - **Exfiltracao via .DS_Store:** arquivo contem lista de nomes de arquivos do diretorio -- usar para descobrir arquivos sensiveis que nao estao na wordlist.
 
 ## Hunting Methodology
+
 1. Iniciar com `robots.txt` e `sitemap.xml` para paths declarados pelo proprio servidor -- disallow entries frequentemente apontam para endpoints sensiveis.
 2. Probar wordlist de paths criticos: `/admin`, `/.env`, `/.git/config`, `/.git/HEAD`, `/backup.sql`, `/phpinfo.php`, `/actuator`, `/swagger.json`, `/api-docs`.
 3. Analisar HTML e JS bundles para extrair rotas internas: buscar em `href`, `action`, `src`, chamadas `fetch`/`axios`/`XMLHttpRequest` no source code.
@@ -160,6 +172,7 @@ git cat-file -p 26e35470d38c4d6815bc4426a862d5399f04865c
 7. Cruzar paths descobertos com crawlerHints do Knowledge Base de cada modulo habilitado -- o modulo Crawler faz isso automaticamente, expandindo a superficie de probing.
 
 ## False Positive Indicators
+
 - Path retorna HTTP 200 mas com conteudo generico ou 404 customizado (soft 404) -- verificar se o body contem dados reais ou apenas pagina padrao de erro.
 - `.git/config` retorna 200 mas `.git/objects/` retorna 403 -- acesso parcial bloqueado, reconstrucao do repositorio pode nao ser possivel.
 - `swagger-ui.html` retorna pagina de UI mas sem dados da API (nao aponta para spec valido) -- placeholder ou template nao configurado.
@@ -168,6 +181,7 @@ git cat-file -p 26e35470d38c4d6815bc4426a862d5399f04865c
 - Actuator endpoints retornam apenas health status sem dados sensiveis (`{"status":"UP"}`) -- avaliar quais endpoints estao habilitados antes de reportar como HIGH.
 
 ## Recommendation
+
 1. Bloquear acesso a diretorio .git no web server (Nginx: `location ~ /\.git { deny all; }`, Apache: `RedirectMatch 404 /\.git`).
 2. Remover arquivos de backup, dump SQL e .env do web root -- usar variaveis de ambiente do sistema.
 3. Proteger endpoints OpenAPI/Swagger com autenticacao ou remover de producao.

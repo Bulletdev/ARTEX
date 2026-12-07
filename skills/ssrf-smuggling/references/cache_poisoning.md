@@ -10,12 +10,15 @@ vrt_id: "server_security_misconfiguration.web_cache_poisoning"
 ---
 
 ## Summary
+
 Headers ou parâmetros não incluídos na chave de cache são refletidos na resposta e armazenados, fazendo com que outras vítimas recebam conteúdo envenenado (XSS, redirect, script malicioso).
 
 ## Description
+
 CDNs, reverse proxies e frameworks armazenam respostas para reduzir latência. A chave de cache normalmente inclui método, host, path e query string, mas não headers como `X-Forwarded-Host`, `X-Forwarded-Scheme`, `X-Forwarded-Proto`, `X-Original-URL` ou `X-Forwarded-Prefix`. Se a aplicação usa esses headers para gerar links, redirects ou conteúdo, o atacante pode envenenar a entrada cacheada.
 
 Variantes:
+
 - **Unkeyed header poisoning:** `X-Forwarded-Host: evil.com` refletido em links/canonical.
 - **Unkeyed parameter/query:** parâmetro não incluído na chave (ex.: `?utm_source=`) refletido.
 - **Fat GET:** body em GET usado pela aplicação, mas ignorado pela chave de cache.
@@ -27,6 +30,7 @@ Variantes:
 O ataque é especialmente grave quando a resposta envenenada é servida na página inicial ou em um path popular, atingindo muitas vítimas.
 
 ## Impact
+
 - XSS armazenado em cache, afetando todos os usuários do path.
 - Redirecionamento em massa para phishing/malware.
 - Distribuição de conteúdo falso e desinformação.
@@ -35,6 +39,7 @@ O ataque é especialmente grave quando a resposta envenenada é servida na pági
 - Impacto HIGH; CRITICAL se atingir login/admin ou vazar sessões.
 
 ## Payloads and Bypasses
+
 ```http
 GET /?cb=1337 HTTP/1.1
 Host: alvo.com
@@ -89,6 +94,7 @@ utm_source=<script>alert(1)</script>
 ```
 
 PoC de envenenamento de redirect:
+
 ```http
 GET /login?cb=1337 HTTP/1.1
 Host: alvo.com
@@ -100,6 +106,7 @@ Location: https://evil.com/login
 ```
 
 Cache deception:
+
 ```text
 https://alvo.com/account/profile.css
 https://alvo.com/account/profile.jpg
@@ -108,6 +115,7 @@ https://alvo.com/account/profile.css?cb=1
 ```
 
 Web Cache Deception (WCD) - payloads adicionais:
+
 ```text
 # Path confusion -- cache trata como estatico, app ignora sufixo
 https://alvo.com/account/settings/..%2Fstatic/style.css
@@ -123,6 +131,7 @@ https://alvo.com/account%3F.css
 ```
 
 CORS + cache poisoning:
+
 ```http
 GET /api/config?cb=1337 HTTP/1.1
 Host: alvo.com
@@ -134,6 +143,7 @@ Origin: https://evil.com
 ```
 
 HTTP/2 request smuggling -> cache poisoning:
+
 ```text
 # H2.CL desync: HTTP/2 frontend, HTTP/1.1 backend
 # Smuggle request que envenena cache do backend
@@ -144,12 +154,14 @@ HTTP/2 request smuggling -> cache poisoning:
 Casos reais e mentalidade de ataque (RWBH): HackerOne e Shopify (`X-Forwarded-Host`) mostraram envenenamento de cache em páginas públicas; o atacante procura headers não-keyed, fat GET e parâmetros clandestinos.
 
 ## Target Context (Crawler Hints)
+
 - **Parâmetros comuns:** `cb`, `cachebust`, `utm_*`, `lang`, `theme`, `callback`, `_`, `v`.
 - **Headers comuns:** `X-Forwarded-Host`, `X-Forwarded-Proto`, `X-Forwarded-Scheme`, `X-Forwarded-Port`, `X-Forwarded-Prefix`, `X-Original-URL`, `X-Rewrite-URL`, `X-Host`, `Forwarded`.
 - **Paths comuns:** `/`, `/login`, `/home`, `/search`, `/api/*`, `/assets/*`, `/static/*`, páginas públicas com cache.
 - **Sinais:** `X-Cache: HIT`, `Age`, `CF-Cache-Status`, `Cache-Control: public`; headers refletidos em links/canonical; `Vary` ausente.
 
 ## Escalation Techniques
+
 Cache poisoning raramente e o objetivo final -- e o vetor de distribuicao para ataques de maior impacto:
 
 - **XSS via cache (stored XSS massivo):** header nao-keyed (ex: `X-Forwarded-Host: evil.com`) refletido em tag `<script src>` ou `<link>` e cacheado. Todas as vitimas que acessam o path recebem script malicioso -- equivalente a stored XSS em escala massiva. Ref: Glassdoor H1 #1424094 ($5,000, WCP->stored XSS na pagina principal, 133 upvotes).
@@ -164,6 +176,7 @@ Cache poisoning raramente e o objetivo final -- e o vetor de distribuicao para a
 Conforme a metodologia geral do livro Bug Bounty Bootcamp (Cap. 1-5), ao encontrar um bug de severidade baixa ou media, tente encadea-lo com outros para maximizar o impacto -- neste caso, cache poisoning transforma reflexao simples em ataque massivo.
 
 ## Hunting Methodology
+
 Processo passo a passo para identificar web cache poisoning:
 
 1. **Identificar infraestrutura de cache:** verificar headers de resposta como `X-Cache`, `Age`, `CF-Cache-Status`, `Vary`, `Cache-Control`. Presenca de CDN (Cloudflare, Akamai, Fastly, Varnish) indica superficie de ataque.
@@ -177,6 +190,7 @@ Processo passo a passo para identificar web cache poisoning:
 9. **Automatizar:** usar Param Miner (Burp) para descobrir headers e parametros nao-keyed automaticamente. A abordagem de fuzzing (Cap. 25 do livro) se aplica -- gerar payloads automaticamente e monitorar respostas anomalas.
 
 ## False Positive Indicators
+
 Sinais de que a deteccao de cache poisoning pelo scanner **nao e exploravel**:
 
 - **Header refletido mas nao cacheado:** se `X-Cache` nunca retorna HIT para o path testado, ou `Cache-Control: private, no-store` esta presente, a resposta nao e cacheada e o envenenamento nao atinge outros usuarios.
@@ -215,6 +229,7 @@ Fonte: cvelistV5 (MITRE CVE List v5 dataset)
 | #260697 | HackerOne | 158 | $0 | Cache poisoning via X-Forwarded-Host |
 
 ## Recommendation
+
 1. Incluir todos os headers que influenciam a resposta na chave de cache (`Vary: X-Forwarded-Host, X-Forwarded-Proto`) ou, melhor, não usá-los para gerar conteúdo.
 2. Normalizar e validar headers de forwarding no edge; descartar valores do cliente.
 3. Nunca cachear respostas autenticadas ou com `Set-Cookie`; usar `Cache-Control: private, no-store` para dados de usuário.
@@ -223,6 +238,7 @@ Fonte: cvelistV5 (MITRE CVE List v5 dataset)
 6. Aplicar cache deception protection: não cachear por extensão; validar `Content-Type` e autenticação antes do cache.
 7. Configurar o CDN para remover headers hop-by-hop e não confiar em `X-Original-URL`/`X-Rewrite-URL`.
 8. Exemplo Nginx:
+
 ```nginx
 proxy_cache_key "$scheme$request_method$host$request_uri";
 proxy_ignore_headers X-Accel-Expires;
@@ -230,5 +246,5 @@ proxy_hide_header X-Forwarded-Host;
 add_header Vary "X-Forwarded-Host, X-Forwarded-Proto" always;
 proxy_cache_bypass $http_authorization $cookie_session;
 ```
-9. Monitorar envenenamento com canários e alertar sobre respostas que contenham hosts externos.
 
+1. Monitorar envenenamento com canários e alertar sobre respostas que contenham hosts externos.

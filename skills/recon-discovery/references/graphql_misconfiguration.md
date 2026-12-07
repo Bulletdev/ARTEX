@@ -10,12 +10,15 @@ vrt_id: "server_security_misconfiguration.graphql_misconfiguration"
 ---
 
 ## Summary
+
 Endpoints GraphQL expõem introspection, sugestões de campos, batching sem limite e autorização por campo ausente, permitindo mapear o schema, abusar de IDOR e causar negação de serviço.
 
 ## Description
+
 GraphQL oferece um único endpoint que aceita queries arbitrárias. Se a autorização é aplicada apenas no endpoint e não em cada resolver/campo, um usuário autenticado pode consultar dados de outros usuários, acessar campos administrativos ou executar mutações não previstas. Introspection habilitada em produção revela tipos, campos, mutations e argumentos; field suggestions ajudam a descobrir nomes quando introspection está desabilitada.
 
 Riscos adicionais:
+
 - **Batching/aliasing:** múltiplas operações em uma requisição para brute force, enumerar IDs ou contornar rate limit.
 - **Query depth/complexity:** queries profundas ou recursivas causam DoS.
 - **IDOR em `node(id:)`:** IDs globais opacos podem ser decodificados e manipulados.
@@ -24,6 +27,7 @@ Riscos adicionais:
 - **Persisted queries não obrigatórias:** permite queries arbitrárias.
 
 ## Impact
+
 - Mapeamento completo do schema e da superfície de ataque.
 - Vazamento de dados sensíveis e PII de outros usuários/tenants.
 - Escalada de privilégios via mutations e campos administrativos.
@@ -32,6 +36,7 @@ Riscos adicionais:
 - Impacto HIGH; pode ser CRITICAL se houver account takeover ou dump de dados.
 
 ## Payloads and Bypasses
+
 ```graphql
 # Introspection completa
 { __schema { types { name kind fields { name type { name kind ofType { name kind } } } } } }
@@ -70,6 +75,7 @@ mutation { updateUser(id: "123", input: { role: "ADMIN" }) { id role } }
 ```
 
 Requisições:
+
 ```bash
 curl -s https://alvo.com/graphql -H 'Content-Type: application/json' \
   -d '{"query":"{ __schema { types { name } } }"}'
@@ -80,6 +86,7 @@ curl -s https://alvo.com/graphql -H 'Content-Type: application/json' \
 ```
 
 Bypasses e variações:
+
 ```text
 - GET com query na URL (?query=...)
 - Content-Type: application/graphql
@@ -92,6 +99,7 @@ Bypasses e variações:
 ```
 
 HackerOne intel (tecnicas avancadas):
+
 ```graphql
 -- Introspection bypass via __schema prepend (H1: Enjin #3452015, 75 upvotes)
 -- Funciona mesmo quando introspection esta desabilitada
@@ -127,11 +135,13 @@ ws://target.com/graphql -> {"type":"start","payload":{"query":"{ __schema { type
 Casos reais e mentalidade de ataque (RWBH): GitHub (IDOR via `node`) e Shopify (introspection) mostram que o endpoint unico concentra autorizacao, enumeracao e batching; o atacante comeca pelo schema e depois testa cada resolver. HackerOne (1033 upvotes) mostra que dados confidenciais de usuarios e metadados de programas sao acessiveis via GraphQL sem autorizacao adequada. Mozilla ($12K) demonstra RCE via $where em filtros GraphQL que usam sift internamente.
 
 ## Target Context (Crawler Hints)
+
 - **Parâmetros comuns:** `query`, `variables`, `operationName`, `id`, `nodeId`, `input`, `filter`, `first`, `after`, `orderBy`.
 - **Paths comuns:** `/graphql`, `/api/graphql`, `/v1/graphql`, `/graphiql`, `/playground`, `/api/v1/graphql`, `/query`.
 - **Sinais:** `__schema` acessível; mensagens "Did you mean"; erros com stack trace; endpoint aceita GET; playground habilitado; batching sem limite.
 
 ## Escalation Techniques
+
 - **Introspection + IDOR em massa:** usar o schema obtido via introspection para identificar queries com parametros de ID (ex.: `user(id:)`, `order(id:)`, `node(id:)`), depois enumerar IDs sequenciais ou decodificar IDs base64 para acessar dados de outros usuarios -- transforma info disclosure em vazamento massivo de dados.
 - **Batching/aliasing + brute force:** abusar de alias queries ou batching para enviar centenas de tentativas de login ou OTP em um unico request HTTP, contornando rate limiting por-request e viabilizando brute force de credenciais.
 - **Mutation + mass assignment:** quando a mutation aceita campos nao documentados (ex.: `role`, `isAdmin`, `verified`), enviar esses campos extras para escalar privilegios -- combina GraphQL misconfiguration com mass assignment.
@@ -145,6 +155,7 @@ Casos reais e mentalidade de ataque (RWBH): GitHub (IDOR via `node`) e Shopify (
 - **Staff permission leak** -- Mutations ou queries administrativas acessiveis por staff sem permissoes explicitas. H1: Shopify #898528 (173 upvotes) -- `AdminGenerateSessionPayload` vazado.
 
 ## Hunting Methodology
+
 1. **Descobrir o endpoint GraphQL:** testar paths comuns (`/graphql`, `/api/graphql`, `/v1/graphql`, `/gql`, `/g`, `/query`, `/graphiql`, `/playground`). Verificar tanto POST com `Content-Type: application/json` quanto GET com `?query=`.
 2. **Testar introspection:** enviar a query `{ __schema { types { name fields { name } } } }`. Se retornar o schema, documentar todos os tipos, campos e mutations. Se for bloqueada, testar `__type(name:"Query")` e observar mensagens "Did you mean..." para enumerar campos via sugestoes.
 3. **Mapear autorizacao por resolver:** para cada query e mutation sensivel, testar com tokens de diferentes niveis de privilegio (usuario normal, admin, sem token). Verificar se e possivel acessar dados de outros usuarios via IDs diretos.
@@ -152,12 +163,13 @@ Casos reais e mentalidade de ataque (RWBH): GitHub (IDOR via `node`) e Shopify (
 5. **Testar depth e complexity:** enviar queries com profundidade crescente (5, 10, 20 niveis) e observar se o servidor rejeita ou se o tempo de resposta cresce exponencialmente. Medir o impacto em latencia.
 6. **Verificar mutations nao autorizadas:** tentar executar mutations administrativas (ex.: `updateUser(id:"outro", input:{role:"ADMIN"})`) com token de usuario comum. Verificar se o servidor valida ownership e role no resolver.
 7. **Testar introspection bypass via __schema prepend:** se introspection esta desabilitada, tentar `query __schema { __schema { types { name } } }` -- o prefixo `__schema` pode bypassar blacklists.
-8. **Testar filter injection ($where/sift):** se queries aceitam argumentos de filtro JSON, injetar operadores MongoDB como `$where`, `$gt`, `$regex` para detectar execucao de JavaScript ou NoSQLi no backend.
+8. **Testar filter injection ($where/sift):** se queries aceitam argumentos de filtro JSON, injetar operadores MongoDB como `$where`,`$gt`, `$regex` para detectar execucao de JavaScript ou NoSQLi no backend.
 9. **Testar via WebSocket transport:** conectar ao endpoint GraphQL via WebSocket (ws:// ou wss://) sem autenticacao e enviar queries. O transport WS pode nao aplicar as mesmas restricoes que REST.
 10. **Verificar negative cost queries:** enviar queries com argumentos negativos (`first: -100`, `last: -50`) para verificar se o cost analysis e bypassado.
 11. **Testar com usuario desativado:** se possivel, obter token de usuario desativado e testar se o endpoint GraphQL ainda responde -- sessoes GraphQL podem nao ser invalidadas.
 
 ## False Positive Indicators
+
 - **Introspection habilitada em ambiente de desenvolvimento:** muitos frameworks habilitam introspection por padrao em dev/staging; se o endpoint nao esta exposto em producao, o finding nao tem impacto real.
 - **Schema exposto mas sem dados sensiveis:** a introspection revela tipos e campos, mas todos os resolvers exigem autenticacao e autorizacao adequadas -- o schema em si nao e uma vulnerabilidade se o controle de acesso funciona.
 - **Field suggestions sem introspection:** o servidor retorna "Did you mean X?" em mensagens de erro, o que permite enumerar campos lentamente, mas se a autorizacao por resolver e solida, a enumeracao nao leva a vazamento de dados.
@@ -195,6 +207,7 @@ Fonte: cvelistV5 (MITRE CVE List v5 dataset)
 | #3452015 | Enjin | 75 | $500 | Introspection bypass via __schema prepend |
 
 ## Recommendation
+
 1. Desabilitar introspection e GraphiQL/playground em produção; se necessário, restringir a usuários internos.
 2. Desabilitar field suggestions e mensagens de erro detalhadas em produção.
 3. Aplicar autorização em cada resolver/campo, com verificação de ownership e tenant; não confiar apenas no token.
@@ -203,6 +216,7 @@ Fonte: cvelistV5 (MITRE CVE List v5 dataset)
 6. Validar e não expor IDs internos; usar IDs opacos e verificar autorização ao resolver `node(id:)`.
 7. Desabilitar mutations administrativas para roles não privilegiadas e auditar alterações.
 8. Exemplo de proteção (Apollo Server):
+
 ```js
 const server = new ApolloServer({
   typeDefs, resolvers,
@@ -211,5 +225,5 @@ const server = new ApolloServer({
   plugins: [ApolloServerPluginLandingPageDisabled()],
 });
 ```
-9. Monitorar queries anômalas, picos de complexidade e enumeração de IDs.
 
+1. Monitorar queries anômalas, picos de complexidade e enumeração de IDs.

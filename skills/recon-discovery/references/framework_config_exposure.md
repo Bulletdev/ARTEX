@@ -10,25 +10,31 @@ vrt_id: "sensitive_data_exposure.configuration_data"
 ---
 
 ## Summary
+
 Framework runtime configuration (e.g. window.__NUXT__, __NEXT_DATA__) exposed in client-side JavaScript reveals internal backend URLs, API keys, environment flags, and infrastructure details.
 
 ## Description
+
 Modern JavaScript frameworks like Nuxt.js and Next.js inject runtime configuration into the page via global variables (window.__NUXT__.config, __NEXT_DATA__.runtimeConfig). When backend URLs, API base paths, feature flags, or environment identifiers are included, attackers gain direct knowledge of internal infrastructure without active scanning.
 
 Common exposures:
+
 - Backend API base URLs (apiBase, API_URL) revealing internal hostnames or cloud platform slugs
 - Environment identifiers (production, staging, dev) enabling targeted attacks
 - Third-party service configurations (payment providers, analytics keys)
 - Feature flags revealing unreleased or hidden functionality
 
 ## Impact
+
 - Internal infrastructure mapping without active probing
 - Discovery of dead/dangling backend references (subdomain takeover vector)
 - Exposure of API keys or service credentials embedded in config
 - Targeted attacks against revealed staging/dev environments
 
 ## Payloads and Bypasses
+
 Extracao de config de frameworks:
+
 ```javascript
 // Nuxt.js 2 (window.__NUXT__)
 JSON.stringify(window.__NUXT__.config, null, 2)
@@ -55,6 +61,7 @@ window.APP_CONFIG
 ```
 
 Extracao via curl:
+
 ```bash
 # Extrair __NUXT__ config
 curl -s https://target | grep -oP 'window\.__NUXT__\s*=\s*\K\{[^;]+'
@@ -71,7 +78,8 @@ curl -s https://target | grep -oE 'https?://[a-zA-Z0-9._-]+\.(internal|local|cor
 ```
 
 Padroes de config sensivel em frontend:
-```
+
+```bash
 # Chaves que nunca devem estar em publicRuntimeConfig / NEXT_PUBLIC_
 API_KEY / apiKey / api_key
 SECRET_KEY / secretKey / secret
@@ -86,8 +94,9 @@ GOOGLE_MAPS_API_KEY (se sem restricao de dominio)
 ```
 
 ## Target Context (Crawler Hints)
-- **Parameters:** `apiBase`, `baseURL`, `API_URL`, `BACKEND_URL`, `SERVER_URL`, `api_url`, `config`, `env`, `runtimeConfig`
-- **Paths:** `/`, `/_nuxt/*`, `/_next/*`, `/static/js/*`, `/__remix_context`, `/env.js`, `/config.js`, `/runtime-config.js`, `/_payload.json`
+
+- __Parameters:__ `apiBase`, `baseURL`, `API_URL`, `BACKEND_URL`, `SERVER_URL`, `api_url`, `config`, `env`, `runtimeConfig`
+- __Paths:__ `/`, `/_nuxt/*`, `/_next/*`, `/static/js/*`, `/__remix_context`, `/env.js`, `/config.js`, `/runtime-config.js`, `/_payload.json`
 
 ## Notable CVEs
 
@@ -100,14 +109,16 @@ GOOGLE_MAPS_API_KEY (se sem restricao de dominio)
 | CVE-2024-29041 | Express.js | 2024 | Open redirect via URL parsing -- config com backend URLs pode ser encadeado para redirect | Config + redirect chain |
 
 ## Escalation Techniques
-- **Mapeamento de infraestrutura:** URLs de backend expostas revelam hostnames internos, cloud slugs, staging/dev endpoints -- usar para direcionar ataques sem descoberta ativa.
-- **Credencial extraction:** secrets, API keys e tokens encontrados em config blocks podem ser usados diretamente para acessar servicos de terceiros (Stripe, SendGrid, etc.) ou backends internos.
-- **Subdomain takeover via backend dangling:** URLs de backend em configs que apontam para servicos descomissionados (NXDOMAIN) sao reclaimaveis -- encadeamento direto com BackendLiveness.
-- **Acesso a staging/dev:** environment flags (`NODE_ENV=development`, `staging: true`) revelam existencia de ambientes nao-produtivos -- frequentemente com menos protecao.
-- **Feature flag enumeration:** flags expostas revelam features nao-lancadas que podem ter vulnerabilidades nao-testadas ou code paths incompletos.
-- **Backend URL como SSRF target:** usar URLs de backend descobertas como alvos para SSRF -- ja se sabe que o backend aceita conexoes do frontend.
+
+- __Mapeamento de infraestrutura:__ URLs de backend expostas revelam hostnames internos, cloud slugs, staging/dev endpoints -- usar para direcionar ataques sem descoberta ativa.
+- __Credencial extraction:__ secrets, API keys e tokens encontrados em config blocks podem ser usados diretamente para acessar servicos de terceiros (Stripe, SendGrid, etc.) ou backends internos.
+- __Subdomain takeover via backend dangling:__ URLs de backend em configs que apontam para servicos descomissionados (NXDOMAIN) sao reclaimaveis -- encadeamento direto com BackendLiveness.
+- __Acesso a staging/dev:__ environment flags (`NODE_ENV=development`, `staging: true`) revelam existencia de ambientes nao-produtivos -- frequentemente com menos protecao.
+- __Feature flag enumeration:__ flags expostas revelam features nao-lancadas que podem ter vulnerabilidades nao-testadas ou code paths incompletos.
+- __Backend URL como SSRF target:__ usar URLs de backend descobertas como alvos para SSRF -- ja se sabe que o backend aceita conexoes do frontend.
 
 ## Hunting Methodology
+
 1. Abrir a pagina no browser e verificar `window.__NUXT__`, `window.__NEXT_DATA__`, `window.__REMIX_CONTEXT__` no console -- cada um expoe config do framework.
 2. Buscar no HTML source por `window.env`, `window._env_`, `import.meta.env`, `window.__ENV__`, `window.APP_CONFIG`.
 3. Analisar JS bundles para assignment patterns: `const API_URL = "..."`, `const baseURL = "..."`, etc.
@@ -117,6 +128,7 @@ GOOGLE_MAPS_API_KEY (se sem restricao de dominio)
 7. Registrar backend URLs descobertas para downstream modules (BackendLiveness, SSRF).
 
 ## False Positive Indicators
+
 - Config block contem apenas variaveis publicas e nao-sensiveis (ex.: `APP_NAME`, `THEME`, `LOCALE`) -- nao ha exposicao de dados internos.
 - URLs no config sao CDN publicas ou servicos third-party conhecidos (ex.: `https://cdn.jsdelivr.net`, `https://fonts.googleapis.com`) -- nao revelam infraestrutura interna.
 - Credential pattern match pega label de formulario (ex.: `password: "Enter your password"`) -- detector de UI labels deve filtrar strings com espacos e palavras de UI.
@@ -125,6 +137,7 @@ GOOGLE_MAPS_API_KEY (se sem restricao de dominio)
 - Backend URL no config e same-origin (mesmo dominio) -- nao e exposicao de infraestrutura externa.
 
 ## Recommendation
+
 1. Mover configuracoes sensiveis para server-side only: usar `privateRuntimeConfig` (Nuxt) ou env vars sem prefixo `NEXT_PUBLIC_` (Next.js) para dados que nao devem estar no client.
 2. Auditar `publicRuntimeConfig` e variaveis `NEXT_PUBLIC_*` para garantir que nenhuma credencial, URL interna ou secret esta exposto.
 3. Usar builds environment-specific que removem URLs internas e informacoes de infraestrutura dos bundles de producao.

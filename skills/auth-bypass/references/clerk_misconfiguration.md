@@ -10,15 +10,18 @@ vrt_id: "sensitive_data_exposure.authentication_credentials"
 ---
 
 ## Summary
+
 Clerk e um provedor de autenticacao popular para aplicacoes Next.js, React e outros frameworks modernos. Misconfiguracao do Clerk em producao -- como uso de chaves de desenvolvimento (pk_test_), exposicao do endpoint /v1/environment, e user enumeration via sign-in -- pode expor dados sensiveis, facilitar engenharia social e permitir ataques de credential stuffing.
 
 ## Description
+
 O Clerk fornece autenticacao como servico (AuthaaS) com SDKs frontend que utilizam chaves publicaveis (publishable keys) para inicializar o client-side. Existem dois tipos de chaves:
 
 - **pk_live_**: chave de producao, vinculada ao ambiente de producao com politicas de seguranca estritas.
 - **pk_test_**: chave de desenvolvimento/teste, vinculada a ambientes com configuracoes relaxadas (ex.: rate limiting desabilitado, MFA opcional, dominios de teste).
 
 Quando uma chave pk_test_ e usada em producao, o frontend se conecta ao ambiente de desenvolvimento do Clerk, que pode ter:
+
 - Politicas de senha mais fracas
 - MFA desabilitado
 - Rate limiting ausente ou relaxado
@@ -32,12 +35,14 @@ Alem disso, o Clerk expoe endpoints de API que podem vazar informacoes de config
 A deteccao de versoes antigas do Clerk JS (< 4.0) tambem e relevante pois versoes anteriores podem conter vulnerabilidades conhecidas de XSS e bypass de autenticacao.
 
 ## Impact
+
 - **Chave de desenvolvimento em producao**: atacante usa a pk_test_ para interagir com API Clerk do ambiente dev, potencialmente acessando configuracoes inseguras ou dados de teste.
 - **Config disclosure via /v1/environment**: revela quais auth providers estao habilitados, facilitando engenharia social (saber que apenas email/password esta habilitado vs Google OAuth).
 - **User enumeration**: atacante pode compilar lista de emails validos para credential stuffing, phishing direcionado ou account takeover.
 - **Versao antiga**: vulnerabilidades conhecidas podem permitir XSS no fluxo de autenticacao ou bypass de verificacao.
 
 ## Payloads and Bypasses
+
 ```bash
 # Detectar pk_test_ key em paginas HTML ou bundles JS
 curl -s https://alvo.com/ | grep -oP 'pk_test_[A-Za-z0-9+/=]+'
@@ -63,17 +68,20 @@ curl -s -w '\n%{http_code}' -X POST https://alvo.com/v1/client/sign_ins \
 ```
 
 ## Target Context (Crawler Hints)
+
 - **Sinais de Clerk**: presenca de `pk_test_` ou `pk_live_` em HTML/JS; script tags carregando `clerk.browser.js` ou `@clerk/clerk-js`; cookies `__clerk_db_jwt` ou `__session`.
 - **Paths comuns**: `/v1/environment`, `/v1/client/sign_ins`, `/v1/client/sign_ups`, `/v1/me`, `/_clerk/`.
 - **Frameworks associados**: Next.js, Remix, React, Gatsby -- Clerk e comum em stacks JavaScript modernas.
 
 ## Escalation Techniques
+
 - **Chave dev + API Clerk**: com pk_test_, atacante pode fazer requests autenticados contra a API Clerk do ambiente dev -- listar sessoes, obter tokens, e potencialmente criar contas de teste com permissoes elevadas.
 - **Config disclosure + social engineering**: saber quais auth providers estao habilitados permite ataques de phishing mais convincentes (ex.: "faça login com Google" falso se Google OAuth esta habilitado).
 - **User enumeration + credential stuffing**: lista de emails validos combinada com bases de senhas vazadas para account takeover automatizado.
 - **Versao antiga + XSS**: Clerk JS < 4.0 em combinacao com DOM sinks pode permitir XSS no fluxo de autenticacao, roubando tokens de sessao.
 
 ## False Positive Indicators
+
 - **pk_test_ em ambiente de staging/dev**: se o alvo e um ambiente de desenvolvimento/staging, a presenca de pk_test_ e esperada e nao configura vulnerabilidade.
 - **/v1/environment retornando dados publicos**: alguns dados retornados sao intencionalmente publicos (branding, nome da app). A finding e relevante quando auth_config ou user_settings estao expostos.
 - **User enumeration com rate limiting**: se o endpoint aplica rate limiting agressivo (429 apos poucas tentativas), o risco pratico de enumeracao em massa e reduzido.
@@ -90,6 +98,7 @@ curl -s -w '\n%{http_code}' -X POST https://alvo.com/v1/client/sign_ins \
 | CVE-2023-28432 | MinIO | 2023 | Endpoint /minio/health/cluster vaza variaveis de ambiente incluindo MINIO_SECRET_KEY sem autenticacao -- analogo a vazamento de config em auth providers | Credential Disclosure |
 
 ## Recommendation
+
 1. Usar chaves de producao (pk_live_) em ambientes de producao; armazenar chaves em variaveis de ambiente e nunca hardcoded no codigo.
 2. Separar ambientes Clerk (dev, staging, prod) com instancias distintas.
 3. Restringir acesso ao endpoint /v1/environment via middleware ou WAF -- bloquear acesso externo a endpoints internos da API Clerk.
@@ -98,11 +107,13 @@ curl -s -w '\n%{http_code}' -X POST https://alvo.com/v1/client/sign_ins \
 6. Manter @clerk/clerk-js atualizado para a versao mais recente; monitorar changelogs e security advisories do Clerk.
 7. Auditar bundles JS de producao para garantir que nao contenham chaves de desenvolvimento ou informacoes de debug.
 8. Exemplo de configuracao segura (Next.js):
+
 ```env
 # .env.production
 NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY=pk_live_xxxxx
 CLERK_SECRET_KEY=sk_live_xxxxx
 ```
+
 ```javascript
 // middleware.ts -- proteger endpoints Clerk internos
 import { clerkMiddleware } from '@clerk/nextjs/server';

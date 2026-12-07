@@ -10,9 +10,11 @@ vrt_id: "sensitive_data_exposure.internal_information_disclosure"
 ---
 
 ## Summary
+
 Aplicacoes que retornam mensagens de erro detalhadas -- stack traces, caminhos internos, versoes de framework, informacoes de banco de dados, ou fragmentos de codigo-fonte -- expoe informacoes que facilitam ataques direcionados contra a infraestrutura e logica de negocio.
 
 ## Description
+
 Quando uma aplicacao encontra uma condicao inesperada (input malformado, recurso inexistente, falha de banco de dados), o comportamento padrao de muitos frameworks e retornar uma pagina de erro detalhada contendo informacoes de diagnostico. Em ambientes de desenvolvimento isso e util, mas em producao expoe dados sensiveis para atacantes.
 
 A divulgacao de erros sensiveis se manifesta em varias categorias:
@@ -30,6 +32,7 @@ A divulgacao de erros sensiveis se manifesta em varias categorias:
 **Variaveis de ambiente:** paginas de debug (como a pagina de erro padrao do Django ou Next.js) podem exibir todas as variaveis de ambiente do processo, incluindo `DATABASE_URL`, `AWS_SECRET_ACCESS_KEY`, `JWT_SECRET`, e outras credenciais.
 
 ## Impact
+
 - Mapeamento completo da stack tecnologica para ataques direcionados
 - Identificacao de versoes vulneraveis com exploits publicos conhecidos
 - Descoberta de caminhos internos que facilitam path traversal e LFI
@@ -39,6 +42,7 @@ A divulgacao de erros sensiveis se manifesta em varias categorias:
 - Encadeamento com outras vulnerabilidades -- error disclosure transforma findings de baixo impacto em ataques viabilizados
 
 ## Payloads and Bypasses
+
 ```bash
 # JSON malformado para provocar erro de parsing
 curl -s -D - https://alvo.com/api -X POST \
@@ -69,11 +73,13 @@ curl -s -D - https://alvo.com/api/users/..%00
 ```
 
 ## Target Context (Crawler Hints)
+
 - **Endpoints provaveis:** `/api/*`, `/api/v1/*`, `/graphql`, `/admin/*`, `/debug/*`, `/_next/*`, `/actuator/*`.
 - **Parametros comuns:** `id`, `user_id`, `q`, `query`, `page`, `file`, `callback`.
 - **Sinais:** respostas com status 400/404/500 contendo HTML com formatacao de debug; headers `X-Powered-By` com versao; `Server` header detalhado; resposta JSON com campo `stack` ou `trace`.
 
 ## Escalation Techniques
+
 Error disclosure raramente e o objetivo final de um ataque, mas e um enabler critico para encadear com outras vulnerabilidades:
 
 - **Error disclosure + LFI:** caminhos internos revelados em erros (`/home/deploy/app/`) permitem construir payloads de path traversal precisos ao inves de brute-force de profundidade de diretorio.
@@ -83,6 +89,7 @@ Error disclosure raramente e o objetivo final de um ataque, mas e um enabler cri
 - **Error disclosure + SSRF:** hostnames internos revelados em erros (`db.internal:5432`, `redis.internal:6379`) fornecem alvos para SSRF sem necessidade de enumeracao.
 
 ## False Positive Indicators
+
 - **Paginas de documentacao de API:** endpoints como `/docs` ou `/swagger` podem exibir nomes de classes e metodos como parte da documentacao -- nao como leak de erro.
 - **Respostas de ambiente de staging/dev:** ambientes nao produtivos sem dados reais e sem acesso publico tem impacto reduzido.
 - **Stack traces em endpoints de health check:** alguns frameworks retornam traces em `/actuator/health` ou `/debug` intencionalmente quando o caller e interno -- verificar se o endpoint e acessivel externamente.
@@ -104,6 +111,7 @@ Error disclosure raramente e o objetivo final de um ataque, mas e um enabler cri
 Fonte: cvelistV5 (MITRE CVE List v5 dataset)
 
 ## Recommendation
+
 1. **Configurar paginas de erro customizadas** para todos os codigos HTTP (400, 404, 500, etc.) que retornem apenas uma mensagem generica sem detalhes tecnicos.
 2. **Desabilitar modo debug em producao** -- verificar `DEBUG=false` (Django), `NODE_ENV=production` (Express/Next.js), `spring.profiles.active=prod` (Spring Boot), `APP_DEBUG=false` (Laravel).
 3. **Implementar global exception handler** que captura todas as excecoes nao tratadas, loga detalhes completos no servidor (Sentry, ELK, CloudWatch), e retorna apenas `{"error": "Internal Server Error"}` ao cliente.
@@ -112,6 +120,7 @@ Fonte: cvelistV5 (MITRE CVE List v5 dataset)
 6. **Auditar variaveis de ambiente** -- garantir que secrets nao sao logadas em startup, nao aparecem em endpoints de debug, e nao sao renderizadas em paginas de erro.
 7. **Separar configuracao por ambiente** -- usar profiles (Spring), env files (Node.js), ou feature flags para garantir que configuracoes de debug nunca sao ativadas em producao.
 8. Exemplo Express.js:
+
 ```javascript
 // Middleware de erro global -- nunca expor stack em producao
 app.use((err, req, res, next) => {
@@ -123,7 +132,9 @@ app.use((err, req, res, next) => {
   });
 });
 ```
-9. Exemplo Spring Boot:
+
+1. Exemplo Spring Boot:
+
 ```yaml
 # application-prod.yml
 server:

@@ -10,12 +10,15 @@ vrt_id: "broken_authentication_and_session_management.csrf"
 ---
 
 ## Summary
+
 Endpoints que alteram estado confiam apenas no cookie de sessão, permitindo que um site malicioso faça o navegador da vítima executar ações autenticadas sem consentimento.
 
 ## Description
+
 CSRF explora o envio automático de cookies pelo navegador. Se um endpoint aceita `POST /api/email` ou `POST /account/password` sem token anti-CSRF, sem validação de `Origin`/`Referer` e sem `SameSite`, o atacante cria uma página que dispara a requisição enquanto a vítima está autenticada.
 
 Variantes:
+
 - **CSRF clássico:** formulário auto-submit para endpoint state-changing.
 - **Login CSRF:** vítima é logada na conta do atacante e passa a inserir dados nela.
 - **JSON CSRF:** endpoint aceita `text/plain` ou formulário e interpreta como JSON.
@@ -27,6 +30,7 @@ Variantes:
 Endpoints GET que alteram estado são especialmente vulneráveis (`/api/delete?id=1`, `/logout`).
 
 ## Impact
+
 - Alteração de e-mail/senha, criando account takeover.
 - Transferências, compras, exclusão de dados e alteração de configurações.
 - Login CSRF e vazamento de dados para a conta do atacante.
@@ -34,6 +38,7 @@ Endpoints GET que alteram estado são especialmente vulneráveis (`/api/delete?i
 - Impacto HIGH; CRITICAL se account takeover em massa.
 
 ## Payloads and Bypasses
+
 ```html
 <!-- Formulário clássico -->
 <form action="https://alvo.com/api/email" method="POST">
@@ -77,6 +82,7 @@ Endpoints GET que alteram estado são especialmente vulneráveis (`/api/delete?i
 ```
 
 Teste com curl:
+
 ```bash
 curl -s -X POST https://alvo.com/api/email \
   -H 'Cookie: session=<cookie>' \
@@ -87,11 +93,13 @@ curl -s -X POST https://alvo.com/api/email \
 Casos reais e mentalidade de ataque (RWBH): Uber (ações de conta) e Yahoo (webmail) mostram que JSON CSRF, method override e `SameSite=None` ampliam o vetor; o atacante testa endpoints state-changing sem token.
 
 ## Target Context (Crawler Hints)
+
 - **Parâmetros comuns:** `csrf_token`, `csrf`, `_token`, `authenticity_token`, `X-CSRF-Token`, `_method`, `state`, `nonce`.
 - **Paths comuns:** `/api/email`, `/api/password`, `/api/user`, `/account/*`, `/settings`, `/admin/*`, `/logout`, `/transfer`, `/checkout`.
 - **Sinais:** endpoints que alteram estado via GET; ausência de token; token não vinculado à sessão; `SameSite=None`; `Origin`/`Referer` não validados.
 
 ## Escalation Techniques
+
 CSRF isolado costuma ser classificado como medio, mas pode ser escalado para impacto critico:
 
 - **Vazamento de informacoes via preferencias:** se CSRF permite alterar o e-mail de cobranca ou de notificacao da vitima, o atacante pode redirecionar e-mails contendo dados sensiveis (enderecos, telefones, cartoes) para seu proprio e-mail. A vitima pode nao notar a mudanca por semanas.
@@ -105,6 +113,7 @@ CSRF isolado costuma ser classificado como medio, mas pode ser escalado para imp
 Ao avaliar impacto, considere: qual acao e afetada (troca de senha vs trocar cor de tema)? Pode ser encadeado com outro bug? Como o payload pode ser entregue (link, imagem, XSS)?
 
 ## Hunting Methodology
+
 Processo passo a passo para identificar CSRF:
 
 1. **Mapear acoes state-changing:** navegar pela aplicacao e listar todos os endpoints que alteram dados -- troca de senha, envio de mensagem, exclusao, transferencia, alteracao de configuracoes. Anotar URL, metodo HTTP e parametros de cada um.
@@ -116,6 +125,7 @@ Processo passo a passo para identificar CSRF:
 7. **Elaborar estrategia de entrega:** demonstrar como o payload pode ser entregue -- link em forum, imagem embarcada, stored XSS, pagina maliciosa.
 
 ## False Positive Indicators
+
 Sinais de que a ausencia de token detectada pelo scanner **nao e CSRF exploravel**:
 
 - **SameSite=Lax efetivo:** se o cookie de sessao usa `SameSite=Lax` (padrao em Chrome) e a acao requer POST, requisicoes cross-origin nao incluirao o cookie. CSRF classico nao funciona nesse cenario para POST requests.
@@ -140,6 +150,7 @@ Sinais de que a ausencia de token detectada pelo scanner **nao e CSRF exploravel
 Fonte: cvelistV5 (MITRE CVE List v5 dataset)
 
 ## Recommendation
+
 1. Exigir token anti-CSRF em todas as requisições state-changing (POST/PUT/PATCH/DELETE), vinculado à sessão e de uso único quando possível.
 2. Validar `Origin` e `Referer` contra allowlist, além do token; rejeitar requisições sem `Origin` em contextos sensíveis.
 3. Configurar cookies de sessão com `SameSite=Lax` ou `Strict` e `Secure`; usar `None` apenas quando necessário e com token.
@@ -148,10 +159,12 @@ Fonte: cvelistV5 (MITRE CVE List v5 dataset)
 6. Implementar double-submit com token assinado (HMAC) ou sincronizador server-side; não confiar apenas na igualdade cookie/body.
 7. Exigir reautenticação (senha/MFA) para ações críticas (troca de e-mail/senha, transferências).
 8. Exemplo Spring Security:
+
 ```java
 http.csrf(csrf -> csrf
     .csrfTokenRepository(CookieCsrfTokenRepository.withHttpOnlyFalse())
     .ignoringRequestMatchers("/webhooks/**"));
 ```
-9. Em Rails, manter `protect_from_forgery with: :exception`; em Django, usar `{% csrf_token %}` e `CsrfViewMiddleware`.
-10. Cobrir com testes que enviem requisições sem token, com token de outro usuário e com `Origin` externo.
+
+1. Em Rails, manter `protect_from_forgery with: :exception`; em Django, usar `{% csrf_token %}` e `CsrfViewMiddleware`.
+2. Cobrir com testes que enviem requisições sem token, com token de outro usuário e com `Origin` externo.

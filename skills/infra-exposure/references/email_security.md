@@ -10,18 +10,22 @@ vrt_id: "server_security_misconfiguration.mail_server_misconfiguration"
 ---
 
 ## Summary
+
 Missing or misconfigured email authentication records (SPF, DMARC, DKIM) allow attackers to send spoofed emails on behalf of the target domain, enabling phishing, business email compromise (BEC), and brand impersonation.
 
 ## Description
+
 Modern email authentication relies on three complementary DNS-based mechanisms that work together to prevent unauthorized use of a domain in email:
 
 **SPF (Sender Policy Framework)** -- a DNS TXT record published at the domain root that declares which IP addresses and mail servers are authorized to send email for the domain. When a receiving server gets an email, it checks the sender's IP against the SPF record. The record ends with a qualifier that determines how unauthorized senders are handled:
+
 - `-all` -- hard fail: reject unauthorized senders (recommended)
 - `~all` -- soft fail: mark but deliver (weak, often treated the same as no SPF)
 - `+all` -- pass all: explicitly permits any server to send (dangerous -- negates SPF entirely)
 - `?all` -- neutral: no policy assertion
 
 **DMARC (Domain-based Message Authentication, Reporting, and Conformance)** -- a DNS TXT record at `_dmarc.{domain}` that tells receiving servers what to do when SPF and DKIM checks fail. The `p=` tag defines the policy:
+
 - `p=reject` -- reject emails that fail authentication (strongest)
 - `p=quarantine` -- deliver to spam/junk folder
 - `p=none` -- take no action, only report (monitoring mode -- does not prevent spoofing)
@@ -37,6 +41,7 @@ When SPF is absent, any server can claim to send on behalf of the domain with no
 The combination of all three is critical. SPF alone only checks the envelope sender (MAIL FROM), not the visible From header. DKIM alone does not tell receivers what to do on failure. DMARC ties them together by aligning the visible From header with SPF and DKIM results and enforcing a policy.
 
 ## Impact
+
 - **Phishing and spear-phishing:** attackers send emails that appear to come from the target domain, tricking employees, customers, or partners into revealing credentials, clicking malicious links, or transferring funds.
 - **Business Email Compromise (BEC):** spoofed emails from executive addresses (CEO, CFO) instruct finance teams to wire money to attacker-controlled accounts. The FBI reports billions in annual BEC losses.
 - **Brand and reputation damage:** customers who receive spoofed emails lose trust in the organization, and the domain may be blocklisted by email providers.
@@ -45,6 +50,7 @@ The combination of all three is critical. SPF alone only checks the envelope sen
 - **Email deliverability degradation:** domains without proper authentication are increasingly penalized by major email providers (Google, Microsoft) with lower delivery rates.
 
 ## Payloads and Verification
+
 ```bash
 # Check SPF record
 dig TXT example.com +short
@@ -70,6 +76,7 @@ dig TXT selector2._domainkey.example.com +short
 ```
 
 ## False Positive Indicators
+
 - **Subdomain-specific mail:** the organization may use a subdomain (e.g., `mail.example.com`) for email with its own SPF/DMARC records, while the apex domain intentionally has no mail configuration.
 - **Third-party email services:** SPF records may use `include:` mechanisms that are resolved at query time and may not be immediately visible.
 - **Non-standard DKIM selectors:** the scanner checks only common selectors (default, google, selector1). The domain may use custom selectors not covered by this check.
@@ -89,6 +96,7 @@ dig TXT selector2._domainkey.example.com +short
 Fonte: cvelistV5 (MITRE CVE List v5 dataset)
 
 ## Recommendation
+
 1. **Publish a strict SPF record:** list all authorized senders via `include:` and IP mechanisms, and end with `-all`. Example: `v=spf1 include:_spf.google.com include:sendgrid.net -all`
 2. **Deploy DMARC with enforcement:** start with `p=none` and `rua=mailto:dmarc-reports@example.com` to collect data, then escalate to `p=quarantine` and finally `p=reject` once all legitimate sources are authenticated.
 3. **Enable DKIM signing:** configure the mail server to sign outgoing emails with at least a 2048-bit RSA key (or Ed25519). Publish the public key at `<selector>._domainkey.{domain}`.

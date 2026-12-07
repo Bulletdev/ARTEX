@@ -10,9 +10,11 @@ vrt_id: "server_security_misconfiguration.race_condition"
 ---
 
 ## Summary
+
 Requisicoes concorrentes a endpoints transacionais exploram janelas de TOCTOU (time-of-check-to-time-of-use) para duplicar acoes que deveriam ser unicas -- aplicar cupons, transferir fundos, votar, registrar contas ou resgatar vouchers multiplas vezes.
 
 ## Description
+
 Race conditions em aplicacoes web ocorrem quando o servidor processa multiplas requisicoes simultaneas que compartilham estado mutavel sem sincronizacao adequada. O atacante envia um burst de requisicoes identicas no menor intervalo possivel, explorando a janela entre a verificacao de uma condicao (check) e sua aplicacao (use).
 
 Variantes principais:
@@ -25,6 +27,7 @@ Variantes principais:
 A deteccao e feita por analise diferencial: compara-se um baseline (requisicao unica) com um burst concorrente e procura-se divergencia de status codes, tamanho de resposta, headers de rate limit ou conteudo do body.
 
 ## Impact
+
 - Duplicacao de transacoes financeiras (cupons, transferencias, compras).
 - Bypass de rate limiting para brute force de credenciais ou OTP.
 - Multiplos votos, likes, follows ou registros a partir de uma unica conta.
@@ -33,6 +36,7 @@ A deteccao e feita por analise diferencial: compara-se um baseline (requisicao u
 - Escalada de privilegios via condicoes de corrida em fluxos de autorizacao.
 
 ## Payloads and Techniques
+
 ```bash
 # Burst concorrente com curl -- 10 requisicoes simultaneas
 for i in $(seq 1 10); do
@@ -130,6 +134,7 @@ wait
 ```
 
 ## Target Context (Crawler Hints)
+
 - **Parametros comuns:** `coupon`, `code`, `voucher`, `amount`, `to`, `from`, `vote`, `action`, `qty`, `quantity`, `invite`, `token`, `otp`.
 - **Paths comuns:** `/api/redeem`, `/api/transfer`, `/api/checkout`, `/api/payment`, `/api/coupon`, `/api/vote`, `/api/like`, `/api/follow`, `/api/subscribe`, `/api/register`, `/api/signup`, `/api/apply`, `/api/claim`, `/api/withdraw`, `/api/deposit`, `/api/order`, `/api/purchase`, `/api/submit`.
 - **Sinais:** endpoints transacionais (payment, transfer, checkout, redeem, coupon, vote, like, follow, subscribe, register, signup, apply, claim, withdraw, deposit, order, purchase, submit); presenca de header `X-RateLimit-Remaining`; respostas 409 Conflict ou 429 Too Many Requests.
@@ -144,6 +149,7 @@ wait
 | CVE-2024-24576 | Rust std::process::Command (Windows) | 2024 | Race condition na resolucao de executaveis permite command injection via bat files | Command injection |
 
 ## Escalation Techniques
+
 - **Coupon stacking:** aplicar o mesmo cupom N vezes em um unico checkout, obtendo desconto multiplicado ou produtos gratuitos.
 - **Double spending:** enviar transferencias duplicadas antes que o saldo seja atualizado -- o saldo e verificado N vezes com o valor original.
 - **Vote manipulation:** votar multiplas vezes em pesquisas, rankings ou sistemas de reputacao.
@@ -157,6 +163,7 @@ wait
 - **Email/notification race:** burst de email change ou notification toggle -- se a verificacao de unicidade nao e atomica, o atacante registra o mesmo email em multiplas contas ou recebe notificacoes duplicadas. H1: InnoGames #365562 ($2,000).
 
 ## Hunting Methodology
+
 1. Identificar endpoints transacionais via crawler -- buscar paths com keywords: payment, transfer, checkout, redeem, coupon, vote, like, follow, subscribe, register, signup, apply, claim, withdraw, deposit, order, purchase, submit.
 2. Enviar requisicao baseline (unica) e registrar status code, tamanho do body e headers de rate limit.
 3. Enviar burst concorrente (10-30 requisicoes identicas) no menor intervalo possivel (HTTP/2 single-packet ou curl com &).
@@ -166,6 +173,7 @@ wait
 7. Testar tambem variantes: request chaining (POST + GET imediato), HTTP/1.1 pipelining, e HTTP/2 multiplexing.
 
 ## False Positive Indicators
+
 - Todas as respostas do burst tem status e body identicos ao baseline -- comportamento normal, sem race condition.
 - Divergencia de tempo de resposta sem divergencia de conteudo -- variacao de carga do servidor, nao race condition.
 - Rate limit headers decrementam corretamente em cada resposta do burst -- rate limiter funciona com contadores atomicos.
@@ -188,6 +196,7 @@ wait
 | #699112 | Razer | 40 | $250 | OAuth token race -- multiplos access_tokens |
 
 ## Recommendation
+
 1. Implementar locks no banco de dados (SELECT ... FOR UPDATE, advisory locks) ou locks distribuidos (Redis SETNX, Redlock) em torno de operacoes check-then-act.
 2. Usar transacoes com isolation level SERIALIZABLE para operacoes financeiras e transacionais criticas.
 3. Implementar idempotency keys em APIs -- cada requisicao transacional carrega um UUID unico; requisicoes duplicadas retornam o resultado da primeira sem re-executar.

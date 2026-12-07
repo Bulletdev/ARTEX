@@ -15,7 +15,8 @@ Use this skill when the target exposes any of: URL-fetching features (webhooks, 
 
 **Ref:** `references/ssrf.md`
 
-### When to test
+### SSRF When to test
+
 - Any parameter accepting a URL: `url`, `uri`, `src`, `dest`, `callback`, `webhook`, `feed`, `image`, `avatar`, `import`, `preview`, `screenshot`, `pdf`, `export`, `proxy`, `fetch`, `load`, `html`, `u`
 - Paths: `/api/fetch`, `/api/proxy`, `/api/image`, `/upload`, `/avatar`, `/webhook`, `/import`, `/preview`, `/screenshot`, `/render`, `/pdf`, `/graphql`
 - File upload that processes SVG, XML, HLS/M3U8, or PDF/HTML rendering
@@ -101,7 +102,7 @@ jar:http://127.0.0.1!/           # Java
 - **DNS rebinding** - domain with low TTL alternating between public IP (passes validation) and internal IP (hits metadata). Tools: rbndr.us, rebinder, singularity
 - **Open redirect relay** - chain open redirect on allowed domain to pivot to internal targets
 
-### Validation
+### SSRF Validation
 
 1. Use OOB server (Collaborator, interact.sh) to confirm blind SSRF
 2. Compare response timing/status between internal and external targets
@@ -114,7 +115,8 @@ jar:http://127.0.0.1!/           # Java
 
 **Ref:** `references/request_smuggling.md`
 
-### When to test
+### Smuggling When to test
+
 - Any target behind a proxy, CDN, or load balancer (Cloudflare, Akamai, Fastly, Nginx, HAProxy, Envoy)
 - Look for: `Via`, `X-Cache`, `Server`, `X-Served-By` headers indicating multi-hop architecture
 - Keep-alive connections (default in HTTP/1.1)
@@ -122,6 +124,7 @@ jar:http://127.0.0.1!/           # Java
 ### Core variants
 
 **CL.TE** - frontend uses Content-Length, backend uses Transfer-Encoding:
+
 ```http
 POST / HTTP/1.1
 Host: target.com
@@ -134,6 +137,7 @@ SMUGGLED
 ```
 
 **TE.CL** - frontend uses Transfer-Encoding, backend uses Content-Length:
+
 ```http
 POST / HTTP/1.1
 Host: target.com
@@ -147,6 +151,7 @@ SMUGGLED
 ```
 
 **TE.TE** - obfuscated Transfer-Encoding causes parser disagreement:
+
 ```text
 Transfer-Encoding: chunked
 Transfer-Encoding : chunked         # space before colon
@@ -157,6 +162,7 @@ Transfer-encoding: chunked          # lowercase
 ```
 
 **CL.0** - server responds before consuming body; residual becomes next request:
+
 ```http
 POST / HTTP/1.1
 Host: target.com
@@ -167,6 +173,7 @@ Host: target.com
 ```
 
 **H2.CL / H2.TE** - HTTP/2 frontend downgrades to HTTP/1.1:
+
 ```http
 :method: POST
 :path: /
@@ -208,7 +215,8 @@ SMUGGLED
 
 **Ref:** `references/cache_poisoning.md`
 
-### When to test
+### CachePoison When to test
+
 - Target uses CDN or reverse proxy cache (check `X-Cache`, `Age`, `Cache-Control` headers)
 - Application reflects header values in HTML/JS (links, canonical, scripts)
 
@@ -221,6 +229,7 @@ X-Forwarded-Host: evil.com
 ```
 
 Common unkeyed headers:
+
 ```text
 X-Forwarded-Host         X-Forwarded-Scheme
 X-Forwarded-Proto        X-Forwarded-Port
@@ -256,7 +265,8 @@ https://target.com/account%3B.css
 ?cb=1;utm=evil          # semicolon delimiter
 ```
 
-### Validation
+### CachePoison Validation
+
 - Always use cache busters (`?cb=random`) during testing to avoid poisoning real entries
 - Confirm cache stores response: repeat request, check `X-Cache: HIT`
 - Verify reflected value appears in cached response body
@@ -267,7 +277,8 @@ https://target.com/account%3B.css
 
 **Ref:** `references/host_header_injection.md`
 
-### When to test
+### HostHeader When to test
+
 - Password reset flows, email link generation, OAuth callbacks
 - Any URL construction using Host header
 
@@ -298,12 +309,14 @@ Host: target.com
 ```
 
 ### Password reset poisoning
+
 1. Trigger password reset for victim account
 2. Inject `X-Forwarded-Host: attacker.com` in the reset request
 3. Victim receives email with reset link pointing to `attacker.com`
 4. Attacker captures the reset token from the incoming request
 
 ### Virtual host enumeration
+
 - Try common internal hostnames: `admin`, `internal`, `staging`, `api`, `jenkins`, `grafana`
 - Watch for different responses (200 vs 404) indicating hidden virtual hosts
 
@@ -313,13 +326,15 @@ Host: target.com
 
 **Ref:** `references/websocket_security.md`
 
-### When to test
+### WebSocket When to test
+
 - Endpoints: `/ws`, `/websocket`, `/socket.io`, `/sockjs`, `/hub`, `/signalr`, `/cable`, `/realtime`, `/stream`, `/events`, `/graphql`
 - Status 101 (Switching Protocols) or 426 (Upgrade Required) responses
 
 ### Cross-Site WebSocket Hijacking (CSWSH)
 
 Host on attacker domain while victim is logged into target:
+
 ```javascript
 const ws = new WebSocket('wss://target.com/ws');
 ws.onmessage = function(e) {
@@ -331,6 +346,7 @@ ws.onopen = function() {
 ```
 
 ### Checks
+
 - **Origin validation** - does the server accept connections from arbitrary origins?
 - **Authentication** - can you connect without a session token or cookie?
 - **Encryption** - is it ws:// (plaintext) or wss:// (TLS)?
@@ -338,12 +354,15 @@ ws.onopen = function() {
 - **Rate limiting** - does the server handle message flooding gracefully?
 
 ### WebSocket as SSRF proxy
+
 Endpoints that proxy WebSocket connections can reach internal services:
+
 ```text
 GET /ws-proxy?target=ws://127.0.0.1:6379 HTTP/1.1
 Upgrade: websocket
 Connection: Upgrade
 ```
+
 WebSocket protocol often bypasses HTTP-level SSRF protections.
 
 ---

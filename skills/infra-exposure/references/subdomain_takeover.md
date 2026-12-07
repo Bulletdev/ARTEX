@@ -10,9 +10,11 @@ vrt_id: "server_security_misconfiguration.subdomain_takeover"
 ---
 
 ## Summary
+
 Registros DNS CNAME apontando para servicos externos desativados (dangling CNAMEs) permitem que um atacante reivindique o subdominio no servico de destino, servindo conteudo arbitrario sob o dominio da organizacao -- habilitando phishing, roubo de cookies e bypass de same-origin policy.
 
 ## Description
+
 Subdomain takeover ocorre quando um registro CNAME aponta para um servico externo (GitHub Pages, Heroku, AWS S3, Azure, Vercel, Netlify, etc.) e o recurso nesse servico foi deletado ou nunca foi configurado. O atacante cria uma conta no servico e reivindica o hostname, passando a servir conteudo sob o subdominio da organizacao.
 
 Fluxo de ataque:
@@ -46,6 +48,7 @@ Servicos vulneraveis e fingerprints:
 | WordPress | `*.wordpress.com` | "Do you want to register" |
 
 ## Impact
+
 - Phishing sob dominio legitimo da organizacao -- certificados TLS validos via Let's Encrypt.
 - Roubo de cookies de sessao se o cookie domain e `.example.com` (inclui subdominios).
 - Bypass de same-origin policy -- acesso a APIs e dados do dominio principal.
@@ -54,6 +57,7 @@ Servicos vulneraveis e fingerprints:
 - Danos reputacionais e perda de confianca.
 
 ## Payloads and Bypasses
+
 ```bash
 # -- Enumeracao de subdominios --
 # Via DNS brute-force
@@ -87,6 +91,7 @@ done
 ```
 
 ## Target Context (Crawler Hints)
+
 - **Parametros comuns:** nenhum (scan de DNS e HTTP).
 - **Paths comuns:** `/` (probe de root em cada subdominio).
 - **Sinais:** resposta NXDOMAIN em CNAME target; pagina de erro de servico PaaS; subdominios com `www`, `api`, `app`, `dev`, `staging`, `admin`, `mail`, `cdn`, `assets`, `static`, `beta`, `test` como prefixo.
@@ -100,6 +105,7 @@ done
 | CVE-2023-27217 | Belkin Wemo | 2023 | Dominio de update com CNAME dangling permite man-in-the-middle em atualizacoes de firmware | Dangling CNAME |
 
 ## Hunting Methodology
+
 1. Enumerar subdominios do alvo usando multiplas fontes: DNS brute-force (`subfinder`, `amass`, `gobuster dns`), certificate transparency logs (`crt.sh`, `certspotter`), search engines (`site:*.example.com`), crawling de JS/HTML para referencias a subdominios.
 2. Resolver cada subdominio e coletar registros CNAME: `dig CNAME sub.example.com`. Registros CNAME que apontam para servicos PaaS/CDN sao candidatos a takeover.
 3. Para cada CNAME apontando para servico externo, verificar se o recurso existe: fazer HTTP GET no subdominio e comparar a resposta com fingerprints conhecidos de servicos vulneraveis (tabela acima).
@@ -111,6 +117,7 @@ done
 9. Priorizar subdominios de staging, dev, test e CDN -- dados de H1 mostram que a maioria dos takeovers reais ocorre em ambientes nao-producao esquecidos (Starbucks teve 10+ takeovers em subdominios de staging/dev, Shipt em fly.staging, Uber em saostatic).
 
 ## Escalation Techniques
+
 - **Phishing sob dominio legitimo:** hospedar pagina de login identica no subdominio sequestrado -- certificado TLS valido via Let's Encrypt aumenta credibilidade. Usuarios confiam no dominio da organizacao.
 - **Roubo de cookies de sessao:** se cookies sao configurados com `Domain=.example.com` (incluindo subdominios), o atacante pode ler cookies do dominio principal via JavaScript no subdominio sequestrado.
 - **Bypass de Content Security Policy:** se CSP do dominio principal confia em `*.example.com` (wildcard), o subdominio sequestrado pode injetar scripts no contexto do dominio principal.
@@ -125,6 +132,7 @@ done
 - **NS delegation takeover:** subdominios com NS records apontando para nameservers desativados permitem takeover completo da zona DNS -- mais critico que CNAME pois controla todos os registros (A, MX, TXT). H1: Basecamp #1342422 (77 upvotes).
 
 ## False Positive Indicators
+
 - CNAME aponta para servico ativo e corretamente configurado -- o servico retorna conteudo valido mesmo que nao seja a pagina esperada (ex.: pagina default do Heroku para app ativo).
 - Servico retorna erro generico (404, 403) mas o recurso existe e esta protegido por autenticacao -- nao e takeover, e access control.
 - DNS retorna NXDOMAIN temporariamente devido a propagacao -- repetir query apos 24h para confirmar que e persistente.
@@ -147,6 +155,7 @@ done
 | #474798 | Khan Academy | 65 | $0 | S3 bucket takeover em CDN |
 
 ## Recommendation
+
 1. Remover registros DNS CNAME que apontam para recursos desativados imediatamente apos descomissionar o servico.
 2. Auditar todos os registros CNAME regularmente -- automatizar com ferramentas de monitoramento de DNS.
 3. Configurar cookies com dominio especifico (nao `.example.com`) para prevenir roubo via subdominios.

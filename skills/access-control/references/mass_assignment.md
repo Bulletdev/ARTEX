@@ -10,12 +10,15 @@ vrt_id: "broken_access_control.mass_assignment"
 ---
 
 ## Summary
+
 O backend vincula automaticamente todos os campos enviados pelo cliente ao objeto interno, permitindo alterar atributos não previstos como `role`, `is_admin`, `verified`, `balance` e `owner_id`.
 
 ## Description
+
 Mass assignment (ou autobinding) ocorre quando o framework mapeia o body da requisição diretamente para um modelo de domínio, sem allowlist de campos. O atacante envia propriedades extras que o frontend não exibe, mas o backend aceita. Em Spring, `@ModelAttribute`/`@RequestBody` com a entidade; em Rails, `params.permit!` ou `Model.new(params)`; em Node, `Object.assign(user, req.body)`; em Laravel, `$request->all()` com `$fillable` mal configurado.
 
 Impactos comuns:
+
 - Escalada de privilégios (`role`, `isAdmin`, `permissions`).
 - Bypass de verificação de e-mail/telefone (`emailVerified`, `phoneVerified`).
 - Alteração de saldo/créditos/plano (`balance`, `plan`, `credits`).
@@ -24,6 +27,7 @@ Impactos comuns:
 - Ativação de features e acesso a recursos pagos.
 
 ## Impact
+
 - Escalada de privilégios e account takeover.
 - Fraude financeira (saldo, créditos, preços, cupons).
 - Bypass de verificação de identidade e controles de negócio.
@@ -31,6 +35,7 @@ Impactos comuns:
 - Impacto HIGH; CRITICAL quando leva a admin ou fraude em massa.
 
 ## Payloads and Bypasses
+
 ```json
 // Escalada de role
 {"email":"user@exemplo.com","password":"Senha123!","role":"admin"}
@@ -49,6 +54,7 @@ Impactos comuns:
 ```
 
 Variações de payload:
+
 ```json
 // Aninhado
 {"user":{"email":"user@exemplo.com","role":"admin"}}
@@ -72,6 +78,7 @@ email=user%40exemplo.com&role=admin&isAdmin=true
 ```
 
 Bypasses de allowlist:
+
 ```text
 - Campos não documentados descobertos via GraphQL introspection / OpenAPI
 - `role` vs `roles` vs `roleId` vs `permissions`
@@ -85,11 +92,13 @@ Bypasses de allowlist:
 Casos reais e mentalidade de ataque (RWBH): Uber e GitHub (perfis/roles) mostram que campos não documentados como `role`, `verified` e `owner_id` são o alvo; o atacante compara o que o frontend envia com o que o backend aceita.
 
 ## Target Context (Crawler Hints)
+
 - **Parâmetros comuns:** `role`, `roles`, `is_admin`, `isAdmin`, `admin`, `permissions`, `verified`, `email_verified`, `emailVerified`, `phone_verified`, `status`, `plan`, `credits`, `balance`, `price`, `owner_id`, `ownerId`, `user_id`, `tenant_id`, `org_id`, `created_at`, `deleted_at`, `active`.
 - **Paths comuns:** `/api/users`, `/api/users/{id}`, `/api/register`, `/api/profile`, `/api/account`, `/api/settings`, `/api/organizations`, `/api/billing`, `/graphql`.
 - **Sinais:** OpenAPI/GraphQL revela campos internos; PATCH aceita body completo; frontend envia menos campos que o backend aceita; respostas incluem `role`/`isAdmin`.
 
 ## Escalation Techniques
+
 Mass assignment e frequentemente o vetor para escalada de privilegios e fraude -- o impacto depende de quais campos o backend aceita:
 
 - **Privilege escalation:** enviar `{"role":"admin"}` ou `{"isAdmin":true}` junto de dados legitimos para elevar privilegios. O livro (Bug Bounty Bootcamp, Cap. 17) descreve como broken access control permite atacantes interferirem com logica de autorizacao via requests sintaticamente validos.
@@ -100,6 +109,7 @@ Mass assignment e frequentemente o vetor para escalada de privilegios e fraude -
 - **Ownership hijack:** alterar `owner_id`, `tenant_id`, `created_by` para tomar controle de recursos de outros usuarios ou tenants -- combina mass assignment com broken access control.
 
 ## Hunting Methodology
+
 Processo passo a passo para identificar mass assignment, baseado nos Cap. 10, 17 e 24 (Bug Bounty Bootcamp):
 
 1. **Criar duas contas com niveis de privilegio diferentes:** o livro (Cap. 10) recomenda criar uma conta atacante e uma vitima, alem de contas em cada nivel de permissao (admin, user, membro de grupo). Isso permite testar tanto escalada horizontal quanto vertical.
@@ -111,6 +121,7 @@ Processo passo a passo para identificar mass assignment, baseado nos Cap. 10, 17
 7. **Testar em APIs de versao antiga:** o livro (Cap. 24) orienta testar versoes anteriores da API (`/api/v1/` vs `/api/v2/`) -- versoes mais antigas frequentemente tem menos protecoes contra mass assignment.
 
 ## False Positive Indicators
+
 Sinais de que o mass assignment detectado pelo scanner **nao e exploravel**:
 
 - **Servidor aceita campos extras mas ignora silenciosamente:** o request retorna `200 OK` mas o campo sensivel (`role`, `isAdmin`) nao mudou no objeto persistido -- o framework esta filtrando via allowlist ou DTO. Confirmar com GET subsequente.
@@ -130,18 +141,20 @@ Sinais de que o mass assignment detectado pelo scanner **nao e exploravel**:
 | CVE-2012-2661 | Ruby on Rails | 2012 | Mass assignment historico que levou a criacao do strong_parameters -- atacante altera role de usuario via POST | Classic Mass Assignment |
 
 ## Recommendation
+
 1. Usar DTOs específicos por operação (Create/Update) com allowlist explícita de campos; nunca vincular entidade de domínio diretamente ao body.
 2. Em Spring, usar `@JsonIgnoreProperties(ignoreUnknown = false)` ou `FAIL_ON_UNKNOWN_PROPERTIES` para rejeitar campos desconhecidos; evitar `@ModelAttribute` em entidades.
+
 ```java
 public record UpdateUserRequest(
     @NotBlank String name,
     @Email String email
 ) {}
 ```
-3. Em Rails, usar strong parameters (`params.require(:user).permit(:name, :email)`); em Node, validar com Zod/Joi e montar o objeto campo a campo; em Laravel, `$fillable` restritivo.
-4. Nunca permitir que o cliente defina `role`, `isAdmin`, `permissions`, `ownerId`, `tenantId`, `balance` e `status`; esses campos devem ser derivados no servidor.
-5. Aplicar autorização e regras de negócio no servidor, independentemente do que o cliente envia.
-6. Rejeitar propriedades desconhecidas e retornar 400; não ignorar silenciosamente.
-7. Auditar alterações sensíveis e alertar sobre mudanças de role/owner fora do fluxo administrativo.
-8. Cobrir com testes que enviem campos extras em todos os endpoints de criação/atualização.
 
+1. Em Rails, usar strong parameters (`params.require(:user).permit(:name, :email)`); em Node, validar com Zod/Joi e montar o objeto campo a campo; em Laravel, `$fillable` restritivo.
+2. Nunca permitir que o cliente defina `role`, `isAdmin`, `permissions`, `ownerId`, `tenantId`, `balance` e `status`; esses campos devem ser derivados no servidor.
+3. Aplicar autorização e regras de negócio no servidor, independentemente do que o cliente envia.
+4. Rejeitar propriedades desconhecidas e retornar 400; não ignorar silenciosamente.
+5. Auditar alterações sensíveis e alertar sobre mudanças de role/owner fora do fluxo administrativo.
+6. Cobrir com testes que enviem campos extras em todos os endpoints de criação/atualização.
