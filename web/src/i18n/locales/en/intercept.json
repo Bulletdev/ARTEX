@@ -303,5 +303,9 @@
   "approvalNoFilterResultsHint": "Adjust status or source filter, or clear filters to view all records.",
   "approvalNoRecords": "No approval records",
   "approvalNoRecordsHint": "Records will appear here after rules or models make approval decisions.",
-  "approvalRecordsList": "Approval records list"
+  "approvalRecordsList": "Approval records list",
+  "interceptAddRule": "Add Rule",
+  "interceptAllow": "Allow",
+  "interceptBlock": "Block",
+  "interceptNotePlaceholder": "Note (optional)"
 }

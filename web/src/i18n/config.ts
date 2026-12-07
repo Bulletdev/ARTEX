@@ -45,10 +45,10 @@ import zhCommands from "./locales/zh/commands.json";
 
 const savedLang = (() => {
   if (typeof window === "undefined") return null;
-  const migrated = localStorage.getItem("artex-i18n-v1");
+  const migrated = localStorage.getItem("artex-i18n-v2");
   if (!migrated) {
     localStorage.setItem("artex-lang", "en");
-    localStorage.setItem("artex-i18n-v1", "1");
+    localStorage.setItem("artex-i18n-v2", "1");
     return "en";
   }
   return localStorage.getItem("artex-lang") || "en";
