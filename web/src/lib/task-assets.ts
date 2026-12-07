@@ -1,29 +1,31 @@
+import i18n from "@/i18n/config";
 import type { NewAssetType } from "@/lib/types";
 
-const ASSET_TYPE_LABELS: Record<NewAssetType, string> = {
-  app: "应用",
-  endpoint: "接口",
-  ip: "IP",
-  root_domain: "根域名",
-  service: "服务",
-  subdomain: "子域名",
+const ASSET_TYPE_KEYS: Record<NewAssetType, string> = {
+  app: "typeApp",
+  endpoint: "typeEndpoint",
+  ip: "typeIp",
+  root_domain: "typeRootDomain",
+  service: "typeService",
+  subdomain: "typeSubdomain",
 };
 
-const TASK_ASSET_SOURCE_LABELS: Record<string, string> = {
-  agent: "Agent 发现",
-  anchor: "黑板锚点",
-  api: "资产 API",
-  company: "企业关联",
-  legacy: "历史关联",
-  manual: "人工加入",
-  system: "系统关联",
-  task: "任务初始化",
+const TASK_ASSET_SOURCE_KEYS: Record<string, string> = {
+  agent: "sourceAgent",
+  anchor: "sourceAnchor",
+  api: "sourceApi",
+  company: "sourceCompany",
+  legacy: "sourceLegacy",
+  manual: "sourceManual",
+  system: "sourceSystem",
+  task: "sourceTask",
 };
 
 export function taskAssetTypeLabel(type: NewAssetType): string {
-  return ASSET_TYPE_LABELS[type];
+  return i18n.t(`assets:${ASSET_TYPE_KEYS[type]}`);
 }
 
 export function taskAssetSourceLabel(source: string): string {
-  return TASK_ASSET_SOURCE_LABELS[source] ?? source;
+  const key = TASK_ASSET_SOURCE_KEYS[source];
+  return key ? i18n.t(`assets:${key}`) : source;
 }

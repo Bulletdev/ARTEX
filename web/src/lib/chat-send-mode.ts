@@ -3,6 +3,7 @@
 import * as React from "react";
 
 import { getLocalStorageValue, setLocalStorageValue } from "@/lib/local-storage.client";
+import i18n from "@/i18n/config";
 
 // 会话输入框的发送/换行键位。纯前端偏好：只落 localStorage，不入库、不随账号同步，
 // 因此换浏览器需要重设。见 issue #39——0.3.2 把 Ctrl+Enter 发送改成了 Enter 发送，
@@ -12,10 +13,14 @@ export type ChatSendMode = "enter" | "ctrl-enter";
 export const CHAT_SEND_MODE_KEY = "artex_chat_send_mode";
 export const DEFAULT_CHAT_SEND_MODE: ChatSendMode = "enter";
 
-export const CHAT_SEND_MODE_OPTIONS: { value: ChatSendMode; label: string }[] = [
-  { value: "enter", label: "Enter 发送，Shift+Enter 换行" },
-  { value: "ctrl-enter", label: "Ctrl+Enter 发送，Enter 换行" },
+export const CHAT_SEND_MODE_OPTIONS: { value: ChatSendMode; labelKey: string }[] = [
+  { value: "enter", labelKey: "common:sendModeEnter" },
+  { value: "ctrl-enter", labelKey: "common:sendModeCtrlEnter" },
 ];
+
+export function chatSendModeLabel(option: { labelKey: string }): string {
+  return i18n.t(option.labelKey);
+}
 
 function parseMode(raw: string | null): ChatSendMode {
   return raw === "ctrl-enter" || raw === "enter" ? raw : DEFAULT_CHAT_SEND_MODE;
