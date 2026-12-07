@@ -1,5 +1,6 @@
 ---
 name: ssrf-smuggling
+author: Bulletdev
 description: Server-side request forgery, HTTP request smuggling, cache poisoning, host header injection and WebSocket security - bypass techniques and validated payloads from AnarCry knowledge base.
 ---
 

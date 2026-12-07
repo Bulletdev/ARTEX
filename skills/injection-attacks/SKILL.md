@@ -1,5 +1,6 @@
 ---
 name: injection-attacks
+author: Bulletdev
 description: Injection attack techniques (SQLi, NoSQLi, Command Injection, SSTI, XXE, CRLF, Deserialization) with validated bypass methods from AnarCry knowledge base.
 ---
 

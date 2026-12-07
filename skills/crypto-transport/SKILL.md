@@ -1,5 +1,6 @@
 ---
 name: crypto-transport
+author: Bulletdev
 description: Cryptography and transport security (TLS misconfig, HSTS, security headers, path traversal/LFI, post-quantum readiness) from AnarCry knowledge base.
 ---
 

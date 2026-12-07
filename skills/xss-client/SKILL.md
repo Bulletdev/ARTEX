@@ -1,5 +1,6 @@
 ---
 name: xss-client
+author: Bulletdev
 description: Cross-site scripting (reflected, stored, DOM-based), prototype pollution, DOM sink detection and JS endpoint analysis from AnarCry knowledge base.
 ---
 

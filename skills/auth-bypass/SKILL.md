@@ -1,5 +1,6 @@
 ---
 name: auth-bypass
+author: Bulletdev
 description: Authentication bypass techniques (JWT, OAuth, CSRF, session, race conditions, rate limiting) with validated bypass methods from AnarCry knowledge base.
 ---
 

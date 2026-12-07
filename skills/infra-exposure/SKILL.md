@@ -1,5 +1,6 @@
 ---
 name: infra-exposure
+author: Bulletdev
 description: Infrastructure exposure (exposed services, DNS misconfig, subdomain takeover, dangling backends, Spring Actuator, cloud misconfig, email security) from AnarCry knowledge base.
 ---
 

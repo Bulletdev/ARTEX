@@ -1,5 +1,6 @@
 ---
 name: access-control
+author: Bulletdev
 description: Access control bypass techniques (IDOR, cross-tenant, mass assignment, CORS, clickjacking, open redirect, file upload) with validated methods from AnarCry knowledge base.
 ---
 

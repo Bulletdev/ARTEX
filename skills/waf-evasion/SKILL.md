@@ -1,5 +1,6 @@
 ---
 name: waf-evasion
+author: Bulletdev
 description: WAF detection, fingerprinting and evasion techniques (double encoding, case mutation, chunked transfer, unicode normalization, comment injection, HPP) with validated bypass methods from AnarCry knowledge base.
 ---
 

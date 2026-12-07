@@ -1,5 +1,6 @@
 ---
 name: recon-discovery
+author: Bulletdev
 description: Reconnaissance and information discovery techniques - CSP analysis, Swagger/OpenAPI, secrets in JS/config, error disclosure, framework config exposure, GraphQL introspection - from AnarCry knowledge base.
 ---
 
