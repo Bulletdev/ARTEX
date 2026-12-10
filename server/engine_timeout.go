@@ -256,6 +256,13 @@ func (e *Engine) runFinalPlannerRound(ctx context.Context, t *Task) (met bool) {
 	e.emitActivity(t, db.Activity{Worker: "planner", Kind: "round",
 		Summary: fmt.Sprintf("Task timeout settle - final judgment (round %d)", e.nextPlannerRound(t.ID))})
 	tTaskID, _ := strconv.ParseInt(t.ID, 10, 64)
+	if len(t.CompanyIDs) > 0 && e.m.pg != nil {
+		if brief, berr := e.m.pg.RenderMemoryBrief(t.CompanyIDs); berr == nil {
+			planner.SetMemoryBrief(brief)
+		}
+	} else {
+		planner.SetMemoryBrief("")
+	}
 	e.BeginLLMCall(t.ID)
 	met, reason, err := planner.Plan(fctx, tTaskID, e.m.assets, t.Store, t.Goal, t.drainTriggers(), emit)
 	e.EndLLMCall(t.ID)

@@ -876,6 +876,14 @@ func (e *Engine) plannerLoop(ctx context.Context, t *Task) {
 		// coalesces a burst; empty for time/heartbeat wakes).
 		triggers := t.drainTriggers()
 		taskIDInt, _ := strconv.ParseInt(t.ID, 10, 64)
+		// Inject company-level memory (from prior tasks) so planning inherits it.
+		if len(t.CompanyIDs) > 0 && e.m.pg != nil {
+			if brief, berr := e.m.pg.RenderMemoryBrief(t.CompanyIDs); berr == nil {
+				planner.SetMemoryBrief(brief)
+			}
+		} else {
+			planner.SetMemoryBrief("")
+		}
 		e.BeginLLMCall(t.ID)
 		met, reason, err := planner.Plan(ectx, taskIDInt, e.m.assets, t.Store, t.Goal, triggers, emit)
 		e.EndLLMCall(t.ID)

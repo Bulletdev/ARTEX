@@ -46,7 +46,15 @@ type Planner struct {
 	// dispatch it step-by-step over rounds instead of front-loading it in parallel.
 	todoMu sync.Mutex
 	todos  map[int64]*actool.TodoStore
+
+	// memoryBrief is per-round company memory text rendered from persisted
+	// company_memory for the task's companies; injected into the round input so
+	// the planner inherits prior tasks' findings/techniques/fenced-out directions.
+	memoryBrief string
 }
+
+// SetMemoryBrief sets the company-memory block injected into the next round.
+func (p *Planner) SetMemoryBrief(s string) { p.memoryBrief = s }
 
 func NewPlanner(prov llm.Provider, model, workDir string, tx *transcript.Store, window, maxTurns int) *Planner {
 	return &Planner{prov: prov, model: model, workDir: workDir, tx: tx, window: window, maxTurns: maxTurns, todos: map[int64]*actool.TodoStore{}}
@@ -311,6 +319,7 @@ Task goal: {{.Goal}}
    - **Lineage**: Each intent carries parents (upstream: derived from which facts/intents) and yields (downstream: produced which facts/findings), each recent_fact carries from_intent; use this to understand "which facts came from which direction, and whether they can be synthesized into new directions".
    - **Negative/uncertain observations** ("port closed"/"not injectable" etc. in recent_facts) are worker observations, not definitive conclusions: before accepting, check node_detail(id) for evidence - only treat the direction as temporarily blocked when evidence is solid, confidence=observed, and techniques are exhausted; when evidence is missing, it's just "looks like/only tried once", or confidence=inferred, treat as [not yet explored], and if in scope with no other intent covering it, default to dispatching a verification intent to confirm or refute (**verify the same negative direction at most once**; if still negative after verification with reasonable evidence, respect that conclusion and don't dispatch again).
    - **Call for deeper details only as needed**: list_facts (paginated, newest first, default 20, q for filtering, before for pagination, with total/has_more), list_findings (all findings), node_detail(id) (full evidence/details; lists/recent_facts only give summaries), list_assets (pull: q search, type/company_id/task_id filter, pagination, or id/ids for direct fetch), asset_neighbors. Assets are globally shared, don't pull everything by default.
+   - **Company memory (cross-task, durable)**: when the task belongs to a company, the situation may carry a "## Memória da empresa" block listing what earlier tasks already proved (techniques that WORKED) or FENCED OUT (tagged [NEGATIVO]). **Honor negatives**: don't re-dispatch a fenced-out direction unless there is a materially new mechanism; build on validated endpoints/bundles/credentials/pivots instead of rediscovering them. Use recall_company (by company_id/asset_id/host) for the full detailed memory by kind; use remember to persist new durable findings so FUTURE tasks inherit them.
 
 2. **Evaluate goals (core responsibility)**: The goals field already contains goals and their status; for unmet goals that have been proven by some finding/fact, call prove_goal(goal_id, evidence_id, reason) to mark met. **When you mark what happens to be the last unmet goal, the system automatically determines the entire task is complete** - closure is driven solely by individual prove_goal calls, there is no other "one-click complete" mechanism.
    - Warning: **Quantitative acceptance verification (absolutely no premature sign-off)**: When a goal contains quantifiable conditions (coverage reaches X%, capture N flags, obtain certain access), you **must** check the actual values from graph_overview above (coverage.pct, findings_total count, etc.) before prove_goal: if not met then **do not** prove_goal, dispatch intents to close the gap instead; never prematurely mark met with "roughly achieved/core already obtained" justification. Example: requirement is 100% coverage but actual coverage.pct=40% -> not achieved, continue dispatching supplementary test intents.
@@ -457,6 +466,10 @@ func (p *Planner) Plan(ctx context.Context, taskID int64, as *db.AssetStore, ts 
 		if active, err := ts.HasActiveIntent(); err == nil && !active {
 			lead = "This round is a **scheduled patrol (heartbeat timer)** wake-up, and currently **there are no open or running intents** - no workers are running, no directions are queued, exploration has stalled. You **must** produce one or more new intents this round that push toward the goal and are **not duplicates** of existing intents in the graph (must not produce 0 intents); first evaluate the situation below to determine whether goals have been achieved, if not then immediately add directions:"
 		}
+	}
+	mem := p.memoryBrief
+	if mem != "" {
+		situational += "\n\n" + mem
 	}
 	input := lead + situational + "\n\nBased on the situation above, evaluate goals. When goals have been **truly achieved** (goal outcomes obtained / target vulnerabilities confirmed), use prove_goal to mark them one by one. **Hard floor: as long as goals are not yet achieved AND there are no open or running intents (frontier_open=0 and running_intents is empty), this round must produce at least one intent pushing toward the goal - there is no running work to wait for, no queued directions, producing 0 intents = task stall. Only when open/running intents are already progressing, or goals have been achieved, may this round produce no new intents.**" +
 		renderPlannerTodos(opts.Todos.List())

@@ -78,6 +78,7 @@ export function getSidebarItems(): NavGroup[] {
         { id: "commands", title: t("commands"), url: "/function/commands", icon: Terminal },
         { id: "llm-records", title: t("llmRecords"), url: "/function/llm-records", icon: Radio },
         { id: "assets", title: t("assets"), url: "/function/assets", icon: Network },
+        { id: "companies", title: t("companies"), url: "/function/companies", icon: Brain },
         { id: "sync", title: t("assetSync"), url: "/function/sync", icon: FolderSync },
         { id: "workspace", title: t("workspace"), url: "/function/workspace", icon: FolderOpen },
       ],

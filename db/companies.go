@@ -87,6 +87,9 @@ func ValidateCompanyScopeInputBounds(inputs []ScopeInput) error {
 // 7337741002 is the cross-package test-suite lock.
 const companyScopeMutationLock int64 = 7337741003
 
+// Memory returns the company memory store bound to the same DB.
+func (s *CompanyStore) Memory() *CompanyMemoryStore { return s.db.CompanyMemory() }
+
 // Companies returns the company store.
 func (d *DB) Companies() *CompanyStore { return &CompanyStore{db: d} }
 

@@ -66,7 +66,7 @@ Asset data can be synchronized directly from [ScopeSentry](https://github.com/Au
 
 ## Installation
 
-> Requires a **PostgreSQL** database; exploration requires **LLM** configuration (`ANTHROPIC_API_KEY` or `OPENAI_API_KEY`, which can also be configured in the UI).
+> Requires a **PostgreSQL** database; exploration requires **LLM** configuration (`NOTHOLY_API_KEY`, `ANTHROPIC_API_KEY` or `OPENAI_API_KEY`, which can also be configured in the UI).
 
 ### Method 1: One-Click Installation Script (Recommended)
 
@@ -88,7 +88,7 @@ After installation, open **http://localhost:8787** (visit `/setup` on first acce
 ```bash
 git clone https://github.com/Bulletdev/ARTEX.git
 cd ARTEX
-cp .env.example .env          # Set POSTGRES_PASSWORD and optionally ANTHROPIC_API_KEY
+cp .env.example .env          # Set POSTGRES_PASSWORD and optionally NOTHOLY_API_KEY / ANTHROPIC_API_KEY
 docker compose up -d          # Pull the michaelbullet/artex image + postgres
 # → http://localhost:8787
 ```
@@ -225,8 +225,18 @@ CGO_ENABLED=0 go build -tags embedui -o artex ./cmd/artex
 }
 ```
 
-**LLM**: `export ANTHROPIC_API_KEY=sk-...` (or `OPENAI_API_KEY`), which can also be entered on the "LLM Configuration" page in the UI.
+**LLM**: Set one of the following API keys (or configure profiles in the "LLM Configuration" page in the UI):
+
+```bash
+export NOTHOLY_API_KEY=nh-...     # NotHoly (default, highest priority)
+export ANTHROPIC_API_KEY=sk-...   # Anthropic (second fallback)
+export OPENAI_API_KEY=sk-...      # OpenAI (third fallback)
+```
+
+Auto-detection priority when `ARTEX_LLM_PROVIDER` is unset: **NotHoly -> Anthropic -> OpenAI**.
 Optional: `ARTEX_LLM_PROVIDER` / `ARTEX_LLM_MODEL` / `ARTEX_LLM_BASE_URL` / `ARTEX_LLM_PROXY`.
+
+**LLM Failover Pool**: When enabled in "LLM Configuration", ARTEX automatically rotates to the next provider in the chain on quota exhaustion or persistent errors. Each provider has a circuit breaker with configurable thresholds and cooldown. The failover chain is ordered by profile priority (highest first), and the globally active profile always leads. Enable it in the UI or set `llm_pool_enabled=true` in settings.
 
 **Concurrency**: The number of worker agents per task is configured in "System Settings" (default: 3).
 
@@ -263,7 +273,199 @@ server {
 
 ---
 
+## LLM Providers
 
+ARTEX supports multiple LLM providers as first-class options, with automatic failover between them:
+
+| Provider | Format | Default Model | Env Key |
+| --- | --- | --- | --- |
+| **NotHoly** | OpenAI-compatible | `notholy-wisp` | `NOTHOLY_API_KEY` |
+| **Anthropic** | Native Anthropic | `claude-sonnet-4-6` | `ANTHROPIC_API_KEY` |
+| **OpenAI** | Native OpenAI | `gpt-4o` | `OPENAI_API_KEY` |
+| **OpenAI Responses** | OpenAI Responses | `gpt-5` | `OPENAI_API_KEY` |
+| **Custom** | Any OpenAI-compatible | - | Via UI profiles |
+
+NotHoly ships with four built-in profiles (Pulse, Specter, Vector, Wisp), each tuned for different workloads. All providers can be configured via the UI's "LLM Configuration" page, including per-profile rate limiting, context window, thinking/reasoning settings, streaming toggle, retry policies, and custom session headers.
+
+### LLM Failover Pool
+
+When enabled, the failover pool automatically rotates providers on quota exhaustion or persistent API errors:
+
+- Providers are ordered by priority (configurable per profile); the active profile always leads
+- Each provider has an independent circuit breaker (configurable failure threshold and cooldown)
+- Quota errors (`402`, `insufficient_quota`, `credit balance`) trigger immediate rotation
+- Transient rate limits (`429`, RPM/TPM) stay on the current provider and retry
+- Task-level profile chains allow pinning specific tasks to specific providers with their own failover order
+- Agent bindings let you assign a provider per agent role (planner, worker, main) independently
+
+---
+
+## Target Memory (Company Memory)
+
+Workers can persist **durable, cross-task memory** per target company using the `remember` and `recall_company` tools:
+
+- **`remember`**: Save a technique that worked (`state=valid`), one clearly fenced out (`state=negative`), a discovered endpoint, credential, or pivot point. Entries are keyed by `company_id` / `asset_id` / `host` and persist across tasks and sessions.
+- **`recall_company`**: Read back all stored memory for a company before or during work, so agents inherit knowledge from prior engagements without re-discovering it.
+
+Memory entries are typed by `kind` (technique, credential, endpoint, config, note) and carry confidence scores. The planner automatically injects relevant company memory into planning rounds when the task targets known companies. The "Target Memory" page (`/function/companies`) in the sidebar lets you browse, search, and manage stored memory per company.
+
+---
+
+## Security Skills
+
+ARTEX ships with **12 security skills** from the AnarCry knowledge base, each containing detection methods, extraction commands, escalation paths, and reference materials:
+
+| Skill | Focus |
+| --- | --- |
+| `recon-discovery` | CSP analysis, Swagger/OpenAPI, secrets in JS/config, error disclosure, GraphQL introspection |
+| `api-recon` | API endpoint enumeration, parameter discovery, schema extraction |
+| `injection-attacks` | SQL/NoSQL/LDAP/template injection techniques |
+| `xss-client` | Reflected/stored/DOM XSS, CSP bypasses, payload encoding |
+| `ssrf-smuggling` | SSRF detection, HTTP request smuggling, protocol tricks |
+| `auth-bypass` | Authentication and authorization bypass patterns |
+| `access-control` | IDOR, privilege escalation, broken access control |
+| `crypto-transport` | TLS/SSL issues, weak crypto, certificate problems |
+| `infra-exposure` | Exposed admin panels, debug endpoints, cloud metadata |
+| `waf-evasion` | WAF detection and bypass techniques |
+| `scopesentry` | ScopeSentry asset synchronization integration |
+| `playwright-cli` | Browser automation for dynamic content and JS-heavy targets |
+
+Skills are loaded from `./skills/` (bind-mounted in Docker); editing them takes effect without rebuilding the image.
+
+---
+
+## Haunter Integration
+
+The `haunter/` package provides a Go client for the [Haunter](https://github.com/bulletdev) security telemetry backend, enabling agents to query normalized security events during exploration. Features include:
+
+- Event querying by time range with pagination
+- Per-endpoint circuit breakers (configurable failure thresholds and recovery)
+- Rate limiting and concurrency control
+- Automatic retries with exponential backoff
+
+Configure via environment variables (`HAUNTER_BASE_URL`, `HAUNTER_API_KEY`) or programmatically.
+
+---
+
+## Internationalization (i18n)
+
+The entire UI is available in **English** and **Chinese (Simplified)**. Language is auto-detected from the browser locale and can be switched in settings. All sidebar items, LLM configuration labels, agent prompts, error messages, and system pages are translated.
+
+---
+
+## Vulnerability Notification Channels
+
+When a vulnerability is discovered or its status changes, ARTEX can push notifications to six channels in real time:
+
+| Channel | Protocol | Notes |
+| --- | --- | --- |
+| **DingTalk** | Custom Robot Webhook | Supports sign verification |
+| **Feishu / Lark** | Custom Robot Webhook | Interactive card format |
+| **WeCom** | Webhook | Markdown messages |
+| **Telegram** | Bot API | HTML-formatted |
+| **Email (SMTP)** | SMTP with TLS | Supports digest/batch mode |
+| **Generic Webhook** | HTTP POST | JSON payload, custom headers |
+
+Each channel supports: destination masking (secrets never leak to the UI), SSRF guards on webhook URLs, per-channel rate limiting, batch/digest mode (coalesce multiple findings into one message), and per-channel event filters (new finding, status change, retest result). Configure channels in "System Settings" -> "Notification Push".
+
+---
+
+## Agent Tools
+
+Workers and the planner have access to a rich set of built-in tools:
+
+**Exploration graph tools** (read/write the dual graph):
+`graph_overview`, `record_fact`, `report_finding`, `insert_assets`, `add_intent`, `prove_goal`, `set_goals`, `set_constraints`, `add_hint`, `node_detail`, `list_facts`, `list_findings`, `list_goals`, `list_assets`, `list_companies`, `list_untested_assets`, `add_company_scope`, `add_task_scope`, `expand_digest`
+
+**Cross-worker information exchange**:
+`search_all_worker_traces`, `list_worker_traces`, `get_worker_trace` - search and retrieve execution traces from other workers in the same task
+
+**Planner control tools**:
+`kill_work`, `steer_work`, `goal_met` - the planner can kill, redirect, or mark goals as met
+
+**Target memory** (cross-task persistence):
+`remember`, `recall_company` - persist and retrieve company-level knowledge across tasks
+
+**Traffic recording tools** (when recording proxy is on):
+`traffic_search`, `traffic_get`, `traffic_blob` - search captured HTTP traffic by host/URL/body, retrieve full request/response, fetch oversized blobs
+
+**SDK default tools**: `Bash`, `Read`, `Write`, `Edit`, `LS`, `Sleep`, `WebFetch`
+
+**Web search** (optional, configurable per agent):
+Backends: DuckDuckGo (no key), Brave Search (API key), Tavily (API key), DeepSeek (via model API). Each agent can enable/disable web search independently. A dedicated egress proxy can be configured separately from the recording proxy.
+
+---
+
+## Traffic Recording Proxy
+
+ARTEX includes a built-in MITM proxy (default `:8788`) that records all HTTP/HTTPS traffic from worker tool execution:
+
+- All Bash subprocess HTTP is automatically routed through the proxy via environment variables
+- HTTPS traffic is intercepted with an auto-generated CA certificate (trusted by curl, Python requests, Go, Node.js, git)
+- Full request/response bodies are captured and searchable via `traffic_search` / `traffic_get`
+- Oversized bodies are stored as blobs and retrievable in segments via `traffic_blob`
+- Traffic can be cleared in bulk from the UI; index compaction runs on empty
+
+---
+
+## Asset DSL Search
+
+The asset list supports a structured query language for filtering:
+
+```text
+domain:*.example.com AND port:443 AND status_code:200
+ip:10.0.0.0/8 OR ip:172.16.0.0/12
+title:"login" AND NOT url:"/static/*"
+```
+
+Supported fields: `domain`, `subdomain`, `ip`, `port`, `url`, `path`, `title`, `status_code`, `content_type`, `tech`, `server`, `fingerprint`. Supports `AND`, `OR`, `NOT`, parentheses, wildcards (`*`), CIDR notation for IPs, and quoted strings for exact match.
+
+---
+
+## Interception and Approval Gate
+
+Every tool call from workers passes through a configurable approval gate:
+
+- **Built-in rules**: destructive commands, delete-pattern API paths, dangerous flags
+- **Custom rules**: regex patterns on command/URL/parameters, per-task or global
+- **LLM fallback judge**: commands not matching any rule are optionally sent to a dedicated LLM for review (token usage tracked separately)
+- **Approval modes**: auto-approve, auto-deny, require human approval (with timeout)
+- Approval records are searchable and filterable by status and source (rule/LLM/human)
+
+---
+
+## Task Archives
+
+Completed or paused tasks can be archived to cold storage:
+
+- One-click or batch archive from the task list
+- Archives preserve the full exploration graph, activity trace, findings, and task metadata
+- Archived tasks can be restored (re-imported) with remapped IDs
+- LLM profile references, company associations, and task chains are preserved across archive/restore cycles
+- Traffic captures are staged separately and can be associated
+
+---
+
+## Report Generation
+
+ARTEX generates deliverable Markdown penetration test reports from the exploration graph:
+
+- **Task report**: full report with asset summary, goal status, findings by severity, PoC/evidence
+- **Finding report**: individual finding detail with evidence, reproduction steps, traffic references, and remediation status
+- Reports can be exported from the task details page
+
+---
+
+## Side Questions
+
+During a running task, you can ask context-aware questions about the ongoing exploration without interrupting worker execution:
+
+- Side questions run in a separate LLM session with a snapshot of the main conversation context
+- Useful for asking "what has been found so far?", "should we focus on X?", or "explain this finding"
+- Each side question session is independent and cancelable
+- Multiple side questions can run concurrently per task
+
+---
 
 ## Development
 
@@ -460,21 +662,9 @@ As a result, attack chains continue to **progress reliably, without duplication 
 
 ---
 
-## Community Group
-
-Scan the QR code to follow the **SecSentry** WeChat official account, then send a private message to the account to join the discussion group.
-
-<div align="center">
-
-<img src="screenshots/wx.png" alt="SecSentry WeChat Official Account" width="480" />
-
-</div>
-
----
 ## References
 
 https://github.com/oritera/Cairn
-
 
 ## License and Disclaimer
 

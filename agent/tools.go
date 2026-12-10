@@ -2050,5 +2050,7 @@ func (t *ToolSet) PlannerTools() []actool.CoreTool {
 		t.addTaskScope(),
 		// list_untested_assets：按需查本任务范围内未测资产(类型+分页)，自行决定补测。
 		t.listUntestedAssets(),
+		// 公司作战记忆：读历史 + 随手沉淀（跨任务持久）。
+		t.recallCompany(), t.remember(),
 	}
 }
