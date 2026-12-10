@@ -273,8 +273,6 @@ server {
 
 ---
 
-
-
 ## LLM Providers
 
 ARTEX supports multiple LLM providers as first-class options, with automatic failover between them:
@@ -664,13 +662,9 @@ As a result, attack chains continue to **progress reliably, without duplication 
 
 ---
 
-
-
----
 ## References
 
 https://github.com/oritera/Cairn
-
 
 ## License and Disclaimer
 

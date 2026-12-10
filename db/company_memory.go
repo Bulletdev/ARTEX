@@ -1,7 +1,6 @@
 package db
 
 import (
-	"database/sql"
 	"fmt"
 	"strings"
 )
@@ -141,7 +140,11 @@ WHERE id = $1`, id, title, detail, state, confidence)
 	if err != nil {
 		return err
 	}
-	if n, _ := res.RowsAffected(); n == 0 {
+	n, err := res.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if n == 0 {
 		return ErrCompanyMemoryNotFound
 	}
 	return nil
@@ -153,7 +156,11 @@ func (s *CompanyMemoryStore) Delete(id int64) error {
 	if err != nil {
 		return err
 	}
-	if n, _ := res.RowsAffected(); n == 0 {
+	n, err := res.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if n == 0 {
 		return ErrCompanyMemoryNotFound
 	}
 	return nil
@@ -165,21 +172,10 @@ func (s *CompanyMemoryStore) List(companyID int64, kind, state string, limit int
 	if limit <= 0 || limit > 500 {
 		limit = 200
 	}
-	var b strings.Builder
-	args := []any{companyID}
-	b.WriteString(`SELECT id, company_id, kind, state, title, detail, asset_id, task_id, confidence, created_at::text, updated_at::text
-FROM company_memory WHERE company_id=$1`)
-	if kind != "" {
-		args = append(args, kind)
-		b.WriteString(fmt.Sprintf(" AND kind=$%d", len(args)))
-	}
-	if state != "" {
-		args = append(args, state)
-		b.WriteString(fmt.Sprintf(" AND state=$%d", len(args)))
-	}
-	args = append(args, limit)
-	b.WriteString(fmt.Sprintf(" ORDER BY updated_at DESC LIMIT $%d", len(args)))
-	rows, err := s.db.Query(b.String(), args...)
+	const q = `SELECT id, company_id, kind, state, title, detail, asset_id, task_id, confidence, created_at::text, updated_at::text
+FROM company_memory WHERE company_id=$1 AND ($2 = '' OR kind = $2) AND ($3 = '' OR state = $3)
+ORDER BY updated_at DESC LIMIT $4`
+	rows, err := s.db.Query(q, companyID, kind, state, limit)
 	if err != nil {
 		return nil, err
 	}
@@ -258,4 +254,3 @@ ORDER BY m.company_id, m.kind, m.updated_at DESC LIMIT 300`, companyIDs)
 	return b.String(), nil
 }
 
-var _ = sql.ErrNoRows

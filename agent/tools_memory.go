@@ -111,7 +111,9 @@ func (t *ToolSet) recallCompany() actool.CoreTool {
 				Kind      string `json:"kind"`
 				State     string `json:"state"`
 			}
-			_ = json.Unmarshal(in, &a)
+			if err := json.Unmarshal(in, &a); err != nil {
+				return actool.Errorf(err.Error()), nil
+			}
 			companyID := t.companyMemoryResolve(a.CompanyID, a.AssetID, a.Host)
 			if companyID == 0 {
 				return actool.Errorf("could not resolve company: provide company_id, an in-scope asset_id, or host"), nil
