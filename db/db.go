@@ -337,6 +337,7 @@ var builtinSkillVisibility = map[string][]string{
 	"crypto-transport":  {"auto", "pentest", "worker"},
 	"playwright-cli":    {"auto", "pentest", "worker"},
 	"scopesentry":       {"auto", "pentest", "worker"},
+	"anarcry":           {"auto", "pentest", "worker"},
 }
 
 // seedBuiltinSkillVisibility binds the shipped built-in skills to their default
