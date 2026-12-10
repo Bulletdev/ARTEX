@@ -193,6 +193,36 @@ ORDER BY updated_at DESC LIMIT $4`
 
 // RenderBrief renders memory entries of a set of companies as a compact text
 // block for planner prompt injection. Empty on no data.
+type memoryGroup struct {
+	name  string
+	lines []string
+}
+
+func formatMemoryLine(kind, state, title, detail string) string {
+	tag := ""
+	if state == "negative" {
+		tag = " [NEGATIVO]"
+	}
+	line := fmt.Sprintf("  - (%s)%s %s", kind, tag, title)
+	if detail != "" {
+		line += " - " + detail
+	}
+	return line
+}
+
+func renderMemoryGroups(order []int64, groups map[int64]*memoryGroup) string {
+	var b strings.Builder
+	b.WriteString("## Memória da empresa (de testes anteriores - reaproveite, não repita o que já falhou sem motivo)\n")
+	for _, cid := range order {
+		g := groups[cid]
+		fmt.Fprintf(&b, "### %s (#%d)\n", g.name, cid)
+		for _, l := range g.lines {
+			b.WriteString(l + "\n")
+		}
+	}
+	return b.String()
+}
+
 func (d *DB) RenderMemoryBrief(companyIDs []int64) (string, error) {
 	if len(companyIDs) == 0 {
 		return "", nil
@@ -206,12 +236,8 @@ ORDER BY m.company_id, m.kind, m.updated_at DESC LIMIT 300`, companyIDs)
 		return "", err
 	}
 	defer rows.Close()
-	type grp struct {
-		name  string
-		lines []string
-	}
 	var order []int64
-	groups := map[int64]*grp{}
+	groups := map[int64]*memoryGroup{}
 	for rows.Next() {
 		var cid int64
 		var cname, kind, state, title, detail string
@@ -222,19 +248,11 @@ ORDER BY m.company_id, m.kind, m.updated_at DESC LIMIT 300`, companyIDs)
 		}
 		g := groups[cid]
 		if g == nil {
-			g = &grp{name: cname}
+			g = &memoryGroup{name: cname}
 			groups[cid] = g
 			order = append(order, cid)
 		}
-		tag := ""
-		if state == "negative" {
-			tag = " [NEGATIVO]"
-		}
-		line := fmt.Sprintf("  - (%s)%s %s", kind, tag, title)
-		if detail != "" {
-			line += " — " + detail
-		}
-		g.lines = append(g.lines, line)
+		g.lines = append(g.lines, formatMemoryLine(kind, state, title, detail))
 	}
 	if err := rows.Err(); err != nil {
 		return "", err
@@ -242,15 +260,6 @@ ORDER BY m.company_id, m.kind, m.updated_at DESC LIMIT 300`, companyIDs)
 	if len(order) == 0 {
 		return "", nil
 	}
-	var b strings.Builder
-	b.WriteString("## Memória da empresa (de testes anteriores — reaproveite, não repita o que já falhou sem motivo)\n")
-	for _, cid := range order {
-		g := groups[cid]
-		fmt.Fprintf(&b, "### %s (#%d)\n", g.name, cid)
-		for _, l := range g.lines {
-			b.WriteString(l + "\n")
-		}
-	}
-	return b.String(), nil
+	return renderMemoryGroups(order, groups), nil
 }
 

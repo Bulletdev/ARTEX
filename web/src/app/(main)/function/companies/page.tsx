@@ -137,7 +137,7 @@ export default function CompanyMemoryPage() {
           </span>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <Select value={companyId == null ? "" : String(companyId)} onValueChange={(v) => setCompanyId(Number(v))}>
+          <Select value={companyId == null ? "" : String(companyId)} onValueChange={(v) => { setCompanyId(Number(v)); }}>
             <SelectTrigger className="w-64">
               <SelectValue placeholder="Empresa" />
             </SelectTrigger>
@@ -165,7 +165,7 @@ export default function CompanyMemoryPage() {
           <Button variant="outline" size="sm" onClick={() => void loadMemory()} disabled={loading}>
             <RefreshCwIcon className={loading ? "size-4 animate-spin" : "size-4"} />
           </Button>
-          <Button size="sm" disabled={companyId == null} onClick={() => setDraft({ ...emptyDraft })}>
+          <Button size="sm" disabled={companyId == null} onClick={() => { setDraft({ ...emptyDraft }); }}>
             <PlusIcon className="size-4" /> Nova
           </Button>
         </div>
@@ -193,7 +193,7 @@ export default function CompanyMemoryPage() {
                   <Button
                     variant="ghost"
                     size="icon"
-                    onClick={() =>
+                    onClick={() => {
                       setDraft({
                         id: m.id,
                         kind: m.kind,
@@ -201,8 +201,8 @@ export default function CompanyMemoryPage() {
                         title: m.title,
                         detail: m.detail,
                         confidence: m.confidence,
-                      })
-                    }
+                      });
+                    }}
                   >
                     <PencilIcon className="size-4" />
                   </Button>
@@ -216,7 +216,7 @@ export default function CompanyMemoryPage() {
         )}
       </div>
 
-      <Dialog open={draft != null} onOpenChange={(o) => !o && setDraft(null)}>
+      <Dialog open={draft != null} onOpenChange={(o) => { if (!o) setDraft(null); }}>
         <DialogContent>
           <DialogHeader>
             <DialogTitle>{draft?.id ? "Editar memória" : "Nova memória"}</DialogTitle>
@@ -229,7 +229,7 @@ export default function CompanyMemoryPage() {
                   <FieldLabel>Tipo</FieldLabel>
                   <Select
                     value={draft.kind}
-                    onValueChange={(v) => setDraft({ ...draft, kind: v as CompanyMemoryKind })}
+                    onValueChange={(v) => { setDraft({ ...draft, kind: v as CompanyMemoryKind }); }}
                     disabled={!!draft.id}
                   >
                     <SelectTrigger>
@@ -246,7 +246,7 @@ export default function CompanyMemoryPage() {
                 </Field>
                 <Field>
                   <FieldLabel>Estado</FieldLabel>
-                  <Select value={draft.state} onValueChange={(v) => setDraft({ ...draft, state: v as CompanyMemoryState })}>
+                  <Select value={draft.state} onValueChange={(v) => { setDraft({ ...draft, state: v as CompanyMemoryState }); }}>
                     <SelectTrigger>
                       <SelectValue />
                     </SelectTrigger>
@@ -262,14 +262,14 @@ export default function CompanyMemoryPage() {
               </div>
               <Field>
                 <FieldLabel>Título</FieldLabel>
-                <Input value={draft.title} onChange={(e) => setDraft({ ...draft, title: e.target.value })} />
+                <Input value={draft.title} onChange={(e) => { setDraft({ ...draft, title: e.target.value }); }} />
               </Field>
               <Field>
                 <FieldLabel>Detalhe / PoC</FieldLabel>
                 <Textarea
                   rows={5}
                   value={draft.detail}
-                  onChange={(e) => setDraft({ ...draft, detail: e.target.value })}
+                  onChange={(e) => { setDraft({ ...draft, detail: e.target.value }); }}
                 />
               </Field>
               <Field>
@@ -279,13 +279,13 @@ export default function CompanyMemoryPage() {
                   min={0}
                   max={100}
                   value={draft.confidence}
-                  onChange={(e) => setDraft({ ...draft, confidence: Number(e.target.value) })}
+                  onChange={(e) => { setDraft({ ...draft, confidence: Number(e.target.value) }); }}
                 />
               </Field>
             </FieldGroup>
           )}
           <DialogFooter>
-            <Button variant="outline" onClick={() => setDraft(null)}>
+            <Button variant="outline" onClick={() => { setDraft(null); }}>
               Cancelar
             </Button>
             <Button onClick={() => void save()} disabled={saving}>

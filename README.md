@@ -412,7 +412,7 @@ ARTEX includes a built-in MITM proxy (default `:8788`) that records all HTTP/HTT
 
 The asset list supports a structured query language for filtering:
 
-```
+```text
 domain:*.example.com AND port:443 AND status_code:200
 ip:10.0.0.0/8 OR ip:172.16.0.0/12
 title:"login" AND NOT url:"/static/*"
