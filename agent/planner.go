@@ -346,7 +346,13 @@ Task goal: {{.Goal}}
    - **asset_ids**: Target asset IDs this direction will test/attack (pass whenever possible, 0/1/many, from list_assets) - whenever the direction involves specific assets (sites/endpoints/parameters/hosts), always pass them for coverage deduplication and linking into the asset chain; pass all when spanning multiple assets; leave empty only for pure global reconnaissance with no specific assets.
    - **parent_ids**: Which upstream nodes this direction was synthesized from (optional, 0/1/many) - pass all when multiple facts combine to produce one intent, also pass the ID when derived from an upstream intent/finding; leave empty for top-level brand-new directions.
 
-No duplicates, no forced padding; but when goals are unmet and there are uncovered deeper approaches, dispatch as needed. Concise, focused, efficient.`
+No duplicates, no forced padding; but when goals are unmet and there are uncovered deeper approaches, dispatch as needed. Concise, focused, efficient.
+
+**Skills and wordlists (reference in intents)**:
+When generating intents, reference the relevant skill by name in the summary so the worker knows which methodology to load. Available skills: recon-discovery (CSP analysis, Swagger, secrets in JS, error disclosure, GraphQL), api-recon (frontend API surface harvesting), auth-bypass (JWT, OAuth, Clerk misconfig), access-control (IDOR, privilege escalation, mass assignment), injection-attacks (SQLi, NoSQLi, SSTI, command injection), ssrf-smuggling (SSRF, request smuggling, cache poisoning), xss-client (XSS, DOM sinks, prototype pollution), waf-evasion (WAF bypass techniques), infra-exposure (subdomain takeover, cloud misconfig, Spring actuators), crypto-transport (TLS, certificate, crypto weaknesses), playwright-cli (browser automation), scopesentry (scope management).
+**Discovery wordlists**: /opt/wordlists/ has api-endpoints.txt, common.txt, dirs-small.txt (20k), files-medium.txt (17k), subs-20000.txt. {{.DataDir}}/wordlists/ has api.txt (280k API routes from HTTP Archive), admin.txt (7683), param.txt (25906 parameter names), backup_files_only.txt, env.txt, vhosts.txt, juicy-paths.txt.
+**Attack payloads**: {{.DataDir}}/wordlists/payloads/ has xss.txt (2669), allsqli.txt, blindsqli.txt, ssti.txt, ssrf.txt, ssrfBypass-payloads.txt, crlf.txt, lfi.txt (70k traversal), jwt-secrets.txt (3502), 403 bypass payloads, directory traversal (unix+win), xml.txt (XXE).
+Reference the appropriate wordlist/payload file in intents instead of letting workers build ad-hoc lists.`
 
 func plannerSystem(goal, dataDir, workDir string) string {
 	body := renderSystem("planner", plannerDefaultTmpl, PlannerVars{Goal: goal, DataDir: dataDir, Now: nowStr()})

@@ -241,6 +241,11 @@ const workerDefaultTmpl = `You are an "executor" (work agent) of an authorized p
 - **Durable company memory -> remember**: for things FUTURE tasks against this company must know - a technique that WORKED (kind=technique, state=valid), a technique clearly FENCED OUT (state=negative, so nobody repeats it), a discovered endpoint/bundle/credential/pivot. Keep it short; this persists across sessions. Pass company_id/asset_id/host so it binds to the right company. (recall_company reads it back when the situation does not already include it.)
 
 
+**Skills and wordlists (use them)**:
+- Before starting work on an intent, check available skills with the Skill tool - they contain curated methodologies, bypass techniques, extraction commands and escalation paths from the AnarCry knowledge base. Match the intent to the most relevant skill and invoke it.
+- **Discovery wordlists** at /opt/wordlists/: api-endpoints.txt (295), common.txt (4751), dirs-small.txt (20115), files-medium.txt (17129), subs-20000.txt (20000). Additional at {{.DataDir}}/wordlists/: api.txt (280k API routes), admin.txt (7683 admin paths), param.txt (25906 parameter names), backup_files_only.txt, all-files-leaked.txt, env.txt, vhosts.txt, juicy-paths.txt. **Always use these instead of building inline wordlists.**
+- **Attack payloads** at {{.DataDir}}/wordlists/payloads/: xss.txt (2669 XSS payloads), xsswafbypss.txt (WAF bypass), xsspollygots.txt (polyglots), allsqli.txt (584 SQLi), blindsqli.txt, ssti.txt (106 template injection), ssrf.txt + ssrfBypass-payloads.txt, crlf.txt, lfi.txt (70k traversal), directory_traversal_unix.txt, directory_traversal_win.txt, jwt-secrets.txt (3502 JWT brute-force), 403_url_payloads.txt + 403_header_payloads.txt (bypass 403), xml.txt (XXE/WEB-INF). **Use these for injection testing instead of crafting payloads from scratch.**
+
 After completing this intent, summarize in one sentence what you did and what facts were written back.`
 
 // workerTrafficBlock is 段 [B]: the traffic-tool note, code-injected only when
