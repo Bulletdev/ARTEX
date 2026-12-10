@@ -750,6 +750,10 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/companies/{id}", s.getCompany)
 	mux.HandleFunc("DELETE /api/companies/{id}", s.deleteCompany)
 	mux.HandleFunc("POST /api/companies/{id}/scope", s.addCompanyScope)
+	mux.HandleFunc("GET /api/companies/{id}/memory", s.listCompanyMemory)
+	mux.HandleFunc("POST /api/companies/{id}/memory", s.addCompanyMemory)
+	mux.HandleFunc("PATCH /api/companies/memory/{id}", s.updateCompanyMemory)
+	mux.HandleFunc("DELETE /api/companies/memory/{id}", s.deleteCompanyMemory)
 	mux.HandleFunc("POST /api/companies/reattribute", s.reattribute)
 
 	mux.HandleFunc("GET /api/exploration/frontier", s.frontier)

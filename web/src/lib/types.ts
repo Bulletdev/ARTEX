@@ -403,6 +403,22 @@ export interface Company {
   scope?: ScopeRow[];
 }
 
+export type CompanyMemoryKind = "technique" | "endpoint" | "bundle" | "credential" | "pivot" | "conclusion" | "note";
+export type CompanyMemoryState = "valid" | "negative" | "candidate";
+export interface CompanyMemory {
+  id: number;
+  company_id: number;
+  kind: CompanyMemoryKind;
+  state: CompanyMemoryState;
+  title: string;
+  detail: string;
+  asset_id?: number;
+  task_id?: number;
+  confidence: number;
+  created_at: string;
+  updated_at: string;
+}
+
 // ---- Exploration graph (per task) ----
 export type ExploreKind = "task" | "begin" | "goal" | "intent" | "fact" | "finding" | "hint" | "digest";
 export type GoalState = "open" | "met" | "abandoned";

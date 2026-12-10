@@ -8,6 +8,7 @@
   "commands": "Commands",
   "llmRecords": "LLM Records",
   "assets": "Assets",
+  "companies": "Target Memory",
   "assetSync": "Asset Sync",
   "workspace": "Workspace",
   "systemGroup": "System",

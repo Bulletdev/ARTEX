@@ -140,11 +140,14 @@ func compactionConfig(windowTokens int) *compaction.Config {
 
 // FromEnv resolves the LLM provider config:
 //
-//	ARTEX_LLM_PROVIDER = anthropic|openai|notholy (default: inferred from keys)
+//	ARTEX_LLM_PROVIDER = notholy|anthropic|openai (default: inferred from keys)
 //	ARTEX_LLM_MODEL    = model id        (default: per provider)
 //	ARTEX_LLM_BASE_URL = endpoint        (optional)
 //	ARTEX_LLM_PROXY    = proxy URL        (optional; http/https/socks5)
-//	ANTHROPIC_API_KEY / OPENAI_API_KEY / NOTHOLY_API_KEY = credentials
+//	NOTHOLY_API_KEY / ANTHROPIC_API_KEY / OPENAI_API_KEY = credentials
+//
+// Auto-detection priority (when ARTEX_LLM_PROVIDER is unset):
+//   notholy -> anthropic -> openai
 func FromEnv() (Config, bool) {
 	prov := os.Getenv("ARTEX_LLM_PROVIDER")
 	anthKey := os.Getenv("ANTHROPIC_API_KEY")
@@ -156,10 +159,10 @@ func FromEnv() (Config, bool) {
 
 	if prov == "" {
 		switch {
-		case anthKey != "":
-			prov = "anthropic"
 		case notholyKey != "":
 			prov = "notholy"
+		case anthKey != "":
+			prov = "anthropic"
 		case oaiKey != "":
 			prov = "openai"
 		default:

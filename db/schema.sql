@@ -37,6 +37,30 @@ DROP TRIGGER IF EXISTS trg_companies_upd ON companies;
 CREATE TRIGGER trg_companies_upd BEFORE UPDATE ON companies
     FOR EACH ROW EXECUTE FUNCTION set_updated_at();
 
+-- 公司级「作战记忆」：跨任务/跨会话持久化已测过的技术(成功/失败)、端点、bundle、
+-- 凭据/账户、pivot 线索与结论，供后续针对同一公司的任务在规划时注入。
+-- kind 区分条目类型；state 用于 valid/negative(已证伪)/candidate；task_id 记录来源任务。
+CREATE TABLE IF NOT EXISTS company_memory (
+    id          BIGSERIAL PRIMARY KEY,
+    company_id  BIGINT NOT NULL REFERENCES companies(id) ON DELETE CASCADE,
+    kind        TEXT NOT NULL CHECK (kind IN (
+                    'technique','endpoint','bundle','credential','pivot','conclusion','note'
+                )),
+    state       TEXT NOT NULL DEFAULT 'valid' CHECK (state IN ('valid','negative','candidate')),
+    title       TEXT NOT NULL,
+    detail      TEXT NOT NULL DEFAULT '',
+    asset_id    BIGINT REFERENCES assets(id) ON DELETE SET NULL,
+    task_id     BIGINT REFERENCES tasks(id) ON DELETE SET NULL,
+    confidence  INTEGER NOT NULL DEFAULT 50 CHECK (confidence BETWEEN 0 AND 100),
+    created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_company_memory_company ON company_memory(company_id, kind);
+CREATE INDEX IF NOT EXISTS idx_company_memory_task ON company_memory(task_id);
+DROP TRIGGER IF EXISTS trg_company_memory_upd ON company_memory;
+CREATE TRIGGER trg_company_memory_upd BEFORE UPDATE ON company_memory
+    FOR EACH ROW EXECUTE FUNCTION set_updated_at();
+
 CREATE TABLE IF NOT EXISTS assets (
     id              BIGSERIAL PRIMARY KEY,
     type            TEXT NOT NULL CHECK (type IN (

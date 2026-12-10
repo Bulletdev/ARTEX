@@ -22,6 +22,7 @@ import type {
   ChatAttachment,
   CommandRecord,
   Company,
+  CompanyMemory,
   CompanyScopeMutation,
   CompanyScopeRule,
   Conversation,
@@ -535,6 +536,16 @@ export const api = {
       method: "DELETE",
       body: JSON.stringify({ delete_assets: deleteAssets }),
     }),
+  // ---- company memory (跨任务作战记忆) ----
+  companyMemory: (id: number, kind?: string) =>
+    get<CompanyMemory[]>(`/companies/${id}/memory${kind ? `?kind=${encodeURIComponent(kind)}` : ""}`).then(arr),
+  addCompanyMemory: (id: number, body: Omit<CompanyMemory, "id" | "company_id" | "created_at" | "updated_at">) =>
+    post<{ id: number }>(`/companies/${id}/memory`, body),
+  updateCompanyMemory: (
+    id: number,
+    body: Partial<Pick<CompanyMemory, "title" | "detail" | "state" | "confidence">>,
+  ) => patch<{ updated: boolean }>(`/companies/memory/${id}`, body),
+  deleteCompanyMemory: (id: number) => del<{ deleted: boolean }>(`/companies/memory/${id}`),
 
   // ---- exploration (per task) ----
   frontier: (task?: string) => get<TaskNode[]>(`/exploration/frontier${tq(task)}`).then(arr),
