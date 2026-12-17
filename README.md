@@ -358,7 +358,7 @@ Agents are instructed to query ThirdBrain when encountering a technology/version
 
 30 scan tools available through the middleware gateway. Individual scans: `scan_sqli`, `scan_xss`, `scan_ssrf`, `scan_ssti`, `scan_idor`, `scan_lfi`, `scan_rce`, `scan_xxe`, `scan_cors`, `scan_csrf`, `scan_jwt`, `scan_auth_bypass`, `scan_open_redirect`, `scan_smuggling`, `scan_crlf`, `scan_graphql`, `scan_websocket`, `scan_cache_poison`, `scan_race_condition`, `scan_prototype_pollution`. Compound: `scan_recon`, `scan_config`, `scan_authn`, `scan_crypto`, `scan_api`. Utility: `crawl_target`, `fuzz_endpoint`, `validate_finding`, `query_kb`, `get_oast_url`.
 
-### Configuration
+### MCP Server Setup
 
 MCP servers are configured in the UI (System > MCP Servers) or via the API. Each server entry stores name, transport (`http`/`sse`/`stdio`), URL, authentication headers (via env map), and enabled state. Tool discovery runs automatically on startup and can be triggered manually per server.
 
