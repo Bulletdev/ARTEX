@@ -91,7 +91,7 @@ MIDDLEWARE_PORT="${MIDDLEWARE_PORT:-9091}"
 if [ -x "$MIDDLEWARE_BIN" ]; then
     if ! pgrep -f "artex-middleware" >/dev/null 2>&1; then
         echo "[*] Subindo artex-middleware na porta $MIDDLEWARE_PORT..."
-        ANARCRY_JAR="${ANARCRY_JAR:-/opt/anarcry/lib/app/anarcry-2.5.0.jar}" \
+        ANARCRY_JAR="${ANARCRY_JAR:-$(ls -t /opt/anarcry/lib/app/anarcry-*.jar 2>/dev/null | head -1)}" \
         REDIS_URL="${REDIS_URL:-redis://localhost:6379/2}" \
         GATEWAY_PORT="$MIDDLEWARE_PORT" \
         LOG_LEVEL=info \
