@@ -342,7 +342,7 @@ ARTEX connects to three MCP (Model Context Protocol) servers that extend agent c
 | --- | --- | --- | --- | --- |
 | **ScopeSentry** | HTTP | 8082 | 17 | Asset synchronization, scope management, target inventory from [ScopeSentry](https://github.com/Autumn-27/ScopeSentry) |
 | **AnarCry** | HTTP | 9091 | 30 | Structured vulnerability scanning with caching, circuit breakers, rate limiting and result normalization via [artex-middleware](https://github.com/bulletdev/Artex-middleware) |
-| **ThirdBrain** | HTTP | 9090 | 3 | Security intelligence knowledge base - CVE/GHSA advisory lookup, hybrid search (lexical + semantic), document retrieval |
+| **ThirdBrain** | HTTP | 8081 | 3 | Security intelligence knowledge base - CVE/GHSA advisory lookup, hybrid search (lexical + semantic), document retrieval |
 
 ### ThirdBrain (Knowledge Base)
 
@@ -562,7 +562,7 @@ flowchart TB
   subgraph MCP["MCP Backends"]
     SS["ScopeSentry :8082　Asset Sync (17 tools)"]
     AC["AnarCry :9091　Vuln Scanning (30 tools)"]
-    TB["ThirdBrain :9090　Security KB (3 tools)"]
+    TB["ThirdBrain :8081　Security KB (3 tools)"]
   end
 
   UI -->|HTTP| API
