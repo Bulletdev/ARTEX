@@ -84,19 +84,20 @@ else
     echo "[+] Frontend up-to-date."
 fi
 
-# 6. Subir artex-middleware (AnarCry gateway MCP :9090)
+# 6. Subir artex-middleware (AnarCry gateway MCP)
 MIDDLEWARE_DIR="/home/bullet/PROJETOS/artex-middleware"
 MIDDLEWARE_BIN="$MIDDLEWARE_DIR/artex-middleware"
+MIDDLEWARE_PORT="${MIDDLEWARE_PORT:-9091}"
 if [ -x "$MIDDLEWARE_BIN" ]; then
     if ! pgrep -f "artex-middleware" >/dev/null 2>&1; then
-        echo "[*] Subindo artex-middleware na porta 9090..."
+        echo "[*] Subindo artex-middleware na porta $MIDDLEWARE_PORT..."
         ANARCRY_JAR="${ANARCRY_JAR:-/opt/anarcry/lib/app/anarcry-2.5.0.jar}" \
         REDIS_URL="${REDIS_URL:-redis://localhost:6379/2}" \
-        PORT=9090 \
+        GATEWAY_PORT=$MIDDLEWARE_PORT \
         LOG_LEVEL=info \
         nohup "$MIDDLEWARE_BIN" > /tmp/artex-middleware.log 2>&1 &
         sleep 1
-        if curl -sf -o /dev/null http://localhost:9090/health 2>/dev/null; then
+        if curl -sf -o /dev/null http://localhost:$MIDDLEWARE_PORT/health 2>/dev/null; then
             echo "[+] artex-middleware rodando (PID $!)."
         else
             echo "[!] artex-middleware falhou ao iniciar, verifique /tmp/artex-middleware.log"

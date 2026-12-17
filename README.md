@@ -5,9 +5,9 @@
 AI-powered autonomous penetration testing system (Go backend + Next.js frontend)
 
 
-## Middleware
+## Middleware & Knowledge Base
 
-https://github.com/bulletdev/Artex-middleware
+[Artex-middleware](https://github.com/bulletdev/Artex-middleware) (AnarCry gateway) | [ThirdBrain](https://github.com/bulletdev) (security KB)
 
 </div>
 
@@ -285,7 +285,7 @@ ARTEX supports multiple LLM providers as first-class options, with automatic fai
 | **OpenAI Responses** | OpenAI Responses | `gpt-5` | `OPENAI_API_KEY` |
 | **Custom** | Any OpenAI-compatible | - | Via UI profiles |
 
-NotHoly ships with four built-in profiles (Pulse, Specter, Vector, Wisp), each tuned for different workloads. All providers can be configured via the UI's "LLM Configuration" page, including per-profile rate limiting, context window, thinking/reasoning settings, streaming toggle, retry policies, and custom session headers.
+NotHoly ships four built-in profiles: **Pulse** (general), **Specter** (stealth), **Vector** (`notholy-vector-1214`, DeepSeek V4.1 Flash abliterated), **Wisp** (default, lightweight). All providers can be configured via the UI's "LLM Configuration" page, including per-profile rate limiting, context window, thinking/reasoning settings, streaming toggle, retry policies, and custom session headers.
 
 ### LLM Failover Pool
 
@@ -331,6 +331,38 @@ ARTEX ships with **12 security skills** from the AnarCry knowledge base, each co
 | `playwright-cli` | Browser automation for dynamic content and JS-heavy targets |
 
 Skills are loaded from `./skills/` (bind-mounted in Docker); editing them takes effect without rebuilding the image.
+
+---
+
+## MCP Backends
+
+ARTEX connects to three MCP (Model Context Protocol) servers that extend agent capabilities beyond built-in tools:
+
+| Server | Transport | Default Port | Tools | Purpose |
+| --- | --- | --- | --- | --- |
+| **ScopeSentry** | HTTP | 8082 | 17 | Asset synchronization, scope management, target inventory from [ScopeSentry](https://github.com/Autumn-27/ScopeSentry) |
+| **AnarCry** | HTTP | 9091 | 30 | Structured vulnerability scanning with caching, circuit breakers, rate limiting and result normalization via [artex-middleware](https://github.com/bulletdev/Artex-middleware) |
+| **ThirdBrain** | HTTP | 9090 | 3 | Security intelligence knowledge base - CVE/GHSA advisory lookup, hybrid search (lexical + semantic), document retrieval |
+
+### ThirdBrain (Knowledge Base)
+
+ThirdBrain is the security intelligence engine that agents query during recon and exploitation:
+
+- **`thirdbrain_search`**: Hybrid retrieval across the security KB (techniques, advisories, exploit writeups). Supports filters by source type, trust tier, and language.
+- **`thirdbrain_get_advisory`**: Look up a specific CVE/GHSA with affected version ranges, patch status, and source references.
+- **`thirdbrain_get_document`**: Read full KB documents by ID with pagination.
+
+Agents are instructed to query ThirdBrain when encountering a technology/version/CVE during recon, before attempting blind testing. This avoids wasted effort on patched vulnerabilities and surfaces known exploit chains.
+
+### AnarCry (Vulnerability Scanner)
+
+30 scan tools available through the middleware gateway. Individual scans: `scan_sqli`, `scan_xss`, `scan_ssrf`, `scan_ssti`, `scan_idor`, `scan_lfi`, `scan_rce`, `scan_xxe`, `scan_cors`, `scan_csrf`, `scan_jwt`, `scan_auth_bypass`, `scan_open_redirect`, `scan_smuggling`, `scan_crlf`, `scan_graphql`, `scan_websocket`, `scan_cache_poison`, `scan_race_condition`, `scan_prototype_pollution`. Compound: `scan_recon`, `scan_config`, `scan_authn`, `scan_crypto`, `scan_api`. Utility: `crawl_target`, `fuzz_endpoint`, `validate_finding`, `query_kb`, `get_oast_url`.
+
+### Configuration
+
+MCP servers are configured in the UI (System > MCP Servers) or via the API. Each server entry stores name, transport (`http`/`sse`/`stdio`), URL, authentication headers (via env map), and enabled state. Tool discovery runs automatically on startup and can be triggered manually per server.
+
+The `artex-launcher.sh` script starts the middleware automatically. The middleware port defaults to `9091` (configurable via `MIDDLEWARE_PORT` env var, reads `GATEWAY_PORT` internally).
 
 ---
 
@@ -388,6 +420,9 @@ Workers and the planner have access to a rich set of built-in tools:
 
 **Traffic recording tools** (when recording proxy is on):
 `traffic_search`, `traffic_get`, `traffic_blob` - search captured HTTP traffic by host/URL/body, retrieve full request/response, fetch oversized blobs
+
+**MCP tools** (via connected backends):
+`thirdbrain_search`, `thirdbrain_get_advisory`, `thirdbrain_get_document` (ThirdBrain KB), `scan_sqli`, `scan_xss`, `scan_ssrf`, ... (30 AnarCry scan tools), ScopeSentry asset sync tools
 
 **SDK default tools**: `Bash`, `Read`, `Write`, `Edit`, `LS`, `Sleep`, `WebFetch`
 
@@ -522,7 +557,12 @@ flowchart TB
     PROXY["Traffic Recording Proxy　MITM + CA Audit Trail"]
     GUARD["guard / intercept　Tool Approval Gate"]
     ENR["enrich　Asynchronous DNS / HTTP Enrichment"]
-    EXT["MCP · skills · memory · report"]
+    EXT["skills · memory · report"]
+  end
+  subgraph MCP["MCP Backends"]
+    SS["ScopeSentry :8082　Asset Sync (17 tools)"]
+    AC["AnarCry :9091　Vuln Scanning (30 tools)"]
+    TB["ThirdBrain :9090　Security KB (3 tools)"]
   end
 
   UI -->|HTTP| API
@@ -541,6 +581,8 @@ flowchart TB
   PL -.-> EXT
   WK -.-> EXT
   MA -.-> EXT
+  WK -.->|MCP HTTP| MCP
+  PL -.->|MCP HTTP| MCP
 ```
 
 | Layer | Responsibilities |
@@ -550,7 +592,8 @@ flowchart TB
 | **engine** | One `plannerLoop` + N worker goroutines per task; intent claiming, timeout/pause/drain |
 | **agent** | goals / planner / worker / mainagent, with `ToolSet` exposing both graphs as LLM tools |
 | **db** | PostgreSQL persistence for both graphs (pgx); the schema is embedded with `go:embed` and tables are created idempotently on each startup |
-| **Support** | Recording MITM proxy, approval gates, asynchronous enrichment, MCP/skills/memory/reports |
+| **Support** | Recording MITM proxy, approval gates, asynchronous enrichment, skills/memory/reports |
+| **MCP** | ScopeSentry (asset sync), AnarCry middleware (vuln scanning), ThirdBrain (security intelligence KB) |
 
 ### Dual-Graph Architecture: Exploration Graph + Asset Graph
 
