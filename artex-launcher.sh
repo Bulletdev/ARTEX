@@ -109,7 +109,105 @@ else
     echo "[!] artex-middleware nao encontrado em $MIDDLEWARE_BIN, pulando."
 fi
 
-# 7. Iniciar ARTEX (binario local, conexao via Unix socket)
+# 7. Subir ThirdBrain (Postgres pgvector via compose + binario nativo na 8181)
+THIRDBRAIN_DIR="/home/bullet/PROJETOS/ThirdBrain"
+THIRDBRAIN_PORT="8181"
+TB_DSN="postgres://thirdbrain:thirdbrain_dev@127.0.0.1:5440/thirdbrain?sslmode=disable"
+if [ -d "$THIRDBRAIN_DIR" ]; then
+    TB_COMPOSE="$THIRDBRAIN_DIR/deploy/compose/docker-compose.yml"
+    cd "$THIRDBRAIN_DIR"
+
+    # 7a. Postgres (pgvector) do ThirdBrain
+    echo "[*] Subindo Postgres do ThirdBrain (pgvector) via compose..."
+    if $DOCKER compose -f "$TB_COMPOSE" up -d postgres >/dev/null 2>&1; then
+        TB_PG_ST=""
+        for _ in $(seq 1 20); do
+            TB_PG_ST=$($DOCKER inspect -f '{{.State.Health.Status}}' compose-postgres-1 2>/dev/null || echo "")
+            if [ "$TB_PG_ST" = "healthy" ]; then break; fi
+            sleep 2
+        done
+        echo "[+] Postgres do ThirdBrain (status: ${TB_PG_ST:-desconhecido})."
+    else
+        echo "[!] Falha ao subir Postgres do ThirdBrain."
+    fi
+
+    # 7b. Binarios (build se faltarem ou fonte mais nova)
+    TB_BIN="$THIRDBRAIN_DIR/bin/thirdbrain"
+    TB_CTL="$THIRDBRAIN_DIR/bin/thirdbrainctl"
+    TB_NEEDS_BUILD=0
+    if [ ! -x "$TB_BIN" ] || [ ! -x "$TB_CTL" ]; then
+        TB_NEEDS_BUILD=1
+    else
+        TB_NEWER=$(find "$THIRDBRAIN_DIR/cmd" "$THIRDBRAIN_DIR/internal" -name '*.go' -newer "$TB_BIN" 2>/dev/null | head -1 || true)
+        if [ -n "$TB_NEWER" ]; then TB_NEEDS_BUILD=1; fi
+    fi
+    if [ "$TB_NEEDS_BUILD" -eq 1 ]; then
+        echo "[*] Buildando binarios do ThirdBrain..."
+        if go build -trimpath -o "$TB_BIN" ./cmd/thirdbrain/ && go build -trimpath -o "$TB_CTL" ./cmd/thirdbrainctl/; then
+            echo "[+] Binarios do ThirdBrain OK."
+        else
+            echo "[!] Build do ThirdBrain falhou."
+        fi
+    fi
+
+    # 7c. Config nativa + DSN (gera se faltar)
+    mkdir -p "$THIRDBRAIN_DIR/.secrets"
+    TB_DSN_FILE="$THIRDBRAIN_DIR/.secrets/native-dsn.txt"
+    TB_CFG="$THIRDBRAIN_DIR/.secrets/native-config.yaml"
+    [ -f "$TB_DSN_FILE" ] || printf '%s' "$TB_DSN" > "$TB_DSN_FILE"
+    if [ ! -f "$TB_CFG" ]; then
+        cat > "$TB_CFG" <<TBCFG
+profile: dev
+mcp:
+  transport: streamable-http
+  path: /mcp
+  bind: 127.0.0.1:${THIRDBRAIN_PORT}
+  max_response_bytes: 32768
+auth:
+  mode: dev
+storage:
+  postgres_dsn_file: ${TB_DSN_FILE}
+  object_store: private
+retrieval:
+  mode: hybrid
+  top_k_default: 8
+  top_k_max: 20
+  embedding_provider: local
+  query_deadline_ms: 3000
+TBCFG
+    fi
+
+    # 7d. Migrations (idempotente)
+    if [ -x "$TB_CTL" ]; then
+        echo "[*] Aplicando migrations do ThirdBrain..."
+        if "$TB_CTL" -dsn "$TB_DSN" migrate up >/dev/null 2>&1; then
+            echo "[+] Migrations do ThirdBrain aplicadas."
+        else
+            echo "[!] Migrations do ThirdBrain falharam (DB indisponivel?)."
+        fi
+    fi
+
+    # 7e. Servidor ThirdBrain na 8181
+    if [ -x "$TB_BIN" ]; then
+        if ! pgrep -f "bin/thirdbrain -config" >/dev/null 2>&1; then
+            echo "[*] Subindo ThirdBrain na porta $THIRDBRAIN_PORT..."
+            nohup "$TB_BIN" -config "$TB_CFG" -bind ":$THIRDBRAIN_PORT" > /tmp/thirdbrain.log 2>&1 &
+            sleep 2
+            if curl -sf -o /dev/null "http://localhost:${THIRDBRAIN_PORT}/livez" 2>/dev/null; then
+                echo "[+] ThirdBrain rodando (PID $!)."
+            else
+                echo "[!] ThirdBrain falhou ao iniciar, verifique /tmp/thirdbrain.log"
+            fi
+        else
+            echo "[+] ThirdBrain ja rodando."
+        fi
+    fi
+    cd "$ARTEX_DIR"
+else
+    echo "[!] ThirdBrain nao encontrado em $THIRDBRAIN_DIR, pulando."
+fi
+
+# 8. Iniciar ARTEX (binario local, conexao via Unix socket)
 echo "[*] Iniciando ARTEX em http://localhost${ADDR} ..."
 echo ""
 
