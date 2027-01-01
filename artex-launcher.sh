@@ -1,7 +1,11 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-ARTEX_DIR="/home/bullet/PROJETOS/ARTEX"
+# Diretorio do proprio script (repo ARTEX) e o diretorio-pai que contem os
+# repos irmaos (artex-middleware, ThirdBrain). Todos podem ser sobrescritos
+# por variavel de ambiente para layouts diferentes.
+ARTEX_DIR="${ARTEX_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)}"
+PROJECTS_DIR="$(dirname "$ARTEX_DIR")"
 ARTEX_BIN="$ARTEX_DIR/artex-new"
 PG_CONTAINER="artex-postgres-1"
 PG_SOCK="$ARTEX_DIR/run/pg"
@@ -85,7 +89,7 @@ else
 fi
 
 # 6. Subir artex-middleware (AnarCry gateway MCP)
-MIDDLEWARE_DIR="/home/bullet/PROJETOS/artex-middleware"
+MIDDLEWARE_DIR="${MIDDLEWARE_DIR:-$PROJECTS_DIR/artex-middleware}"
 MIDDLEWARE_BIN="$MIDDLEWARE_DIR/artex-middleware"
 MIDDLEWARE_PORT="${MIDDLEWARE_PORT:-9091}"
 if [ -x "$MIDDLEWARE_BIN" ]; then
@@ -110,7 +114,7 @@ else
 fi
 
 # 7. Subir ThirdBrain (Postgres pgvector via compose + binario nativo na 8181)
-THIRDBRAIN_DIR="/home/bullet/PROJETOS/ThirdBrain"
+THIRDBRAIN_DIR="${THIRDBRAIN_DIR:-$PROJECTS_DIR/ThirdBrain}"
 THIRDBRAIN_PORT="8181"
 TB_DSN="postgres://thirdbrain:thirdbrain_dev@127.0.0.1:5440/thirdbrain?sslmode=disable"
 if [ -d "$THIRDBRAIN_DIR" ]; then
