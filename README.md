@@ -7,7 +7,7 @@ AI-powered autonomous penetration testing system (Go backend + Next.js frontend)
 
 ## Middleware & Knowledge Base
 
-[Artex-middleware](https://github.com/bulletdev/Artex-middleware) (AnarCry gateway) | [ThirdBrain](https://github.com/bulletdev) (security KB)
+[Artex-middleware](https://github.com/bulletdev/Artex-middleware) (AnarCry gateway) | [ThirdBrain](https://github.com/effront/ThirdBrain) (security KB)
 
 </div>
 
