@@ -117,18 +117,25 @@ if [ -d "$THIRDBRAIN_DIR" ]; then
     TB_COMPOSE="$THIRDBRAIN_DIR/deploy/compose/docker-compose.yml"
     cd "$THIRDBRAIN_DIR"
 
-    # 7a. Postgres (pgvector) do ThirdBrain
-    echo "[*] Subindo Postgres do ThirdBrain (pgvector) via compose..."
-    if $DOCKER compose -f "$TB_COMPOSE" up -d postgres >/dev/null 2>&1; then
-        TB_PG_ST=""
-        for _ in $(seq 1 20); do
-            TB_PG_ST=$($DOCKER inspect -f '{{.State.Health.Status}}' compose-postgres-1 2>/dev/null || echo "")
-            if [ "$TB_PG_ST" = "healthy" ]; then break; fi
-            sleep 2
-        done
-        echo "[+] Postgres do ThirdBrain (status: ${TB_PG_ST:-desconhecido})."
+    # 7a. Postgres (pgvector) do ThirdBrain - so sobe se a 5440 nao responder.
+    # Checa a porta via TCP (e nao o container) porque o DSN conecta em
+    # 127.0.0.1:5440 e o Postgres pode estar em outro contexto/daemon docker;
+    # assim evita o compose tentar recriar e bater em "port already in use".
+    if timeout 2 bash -c ': >/dev/tcp/127.0.0.1/5440' 2>/dev/null; then
+        echo "[+] Postgres do ThirdBrain ja acessivel (127.0.0.1:5440)."
     else
-        echo "[!] Falha ao subir Postgres do ThirdBrain."
+        echo "[*] Subindo Postgres do ThirdBrain (pgvector) via compose..."
+        if $DOCKER compose -f "$TB_COMPOSE" up -d postgres >/dev/null 2>&1; then
+            TB_PG_ST=""
+            for _ in $(seq 1 20); do
+                TB_PG_ST=$($DOCKER inspect -f '{{.State.Health.Status}}' compose-postgres-1 2>/dev/null || echo "")
+                if [ "$TB_PG_ST" = "healthy" ]; then break; fi
+                sleep 2
+            done
+            echo "[+] Postgres do ThirdBrain (status: ${TB_PG_ST:-desconhecido})."
+        else
+            echo "[!] Falha ao subir Postgres do ThirdBrain."
+        fi
     fi
 
     # 7b. Binarios (build se faltarem ou fonte mais nova)
