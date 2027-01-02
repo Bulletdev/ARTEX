@@ -4,6 +4,13 @@
 
 ## [Unreleased]
 
+### 技能库
+
+#### 新增的功能
+
+- **新增三个内置技能，补齐非 Web 与业务逻辑盲区**：`host-network-exploit`（主机与网络渗透，涵盖 SMB/SNMP/FTP/SSH/RDP/NFS 服务枚举、Windows/Linux 提权、Metasploit 流程、横向移动与后渗透，源自 eJPT 方法论）；`known-cve-exploitation`（以 CISA KEV / EPSS 为优先级，把指纹识别到的 product+version 映射到已知漏洞，含边缘设备未授权 RCE 冲刺与依赖混淆）；`business-logic`（竞态条件、金额与幂等性、优惠券与积分滥用、工作流越权，属扫描器看不见的高价值类）。三者均带 `references/` 深度参考，可离线使用，不强制依赖 ThirdBrain MCP。
+- **为 7 个既有技能补充真实披露参考**：`ssrf-smuggling`、`access-control`、`injection-attacks`、`auth-bypass`、`xss-client`、`recon-discovery`、`infra-exposure` 各新增 `references/real-world-disclosures.md`，按社区点赞排序收录对应漏洞类别的 HackerOne 公开报告，便于在记录 finding 时引用先例。
+
 ## [0.3.15] - 2026-10-07
 
 ### 拦截
