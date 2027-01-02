@@ -20,7 +20,7 @@ report ID when you record a matching finding.
 7. [Insecure Direct Object Reference (IDOR) Allows Viewing Private Report Details via /bugs.json Endpoint](https://hackerone.com/reports/2487889) to HackerOne - 264 upvotes, $0
 8. [Singapore - Account Takeover via IDOR](https://hackerone.com/reports/876300) to Starbucks - 260 upvotes, $0
 9. [IDOR allows any user to edit others videos](https://hackerone.com/reports/681473) to Pornhub - 248 upvotes, $1500
-10. [IDOR: Account Deletion via Session Misbinding – Attacker Can Delete Victim Account](https://hackerone.com/reports/3154983) to Mozilla - 244 upvotes, $0
+10. [IDOR: Account Deletion via Session Misbinding - Attacker Can Delete Victim Account](https://hackerone.com/reports/3154983) to Mozilla - 244 upvotes, $0
 11. [An IDOR that can lead to enumeration of a user and disclosure of email and phone number within cashier](https://hackerone.com/reports/1966006) to Unikrn - 232 upvotes, $0
 12. [IDOR delete any Tickets on ads.tiktok.com](https://hackerone.com/reports/1475520) to TikTok - 216 upvotes, $0
 13. [I.D.O.R To Order,Book,Buy,reserve On YELP FOR FREE (UNAUTHORIZED USE OF OTHER USER'S CREDIT CARD)](https://hackerone.com/reports/391092) to Yelp - 214 upvotes, $0

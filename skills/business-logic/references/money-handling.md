@@ -3,11 +3,11 @@
 > Distilled from profanus-skills-cyber (Effront internal kit). Authorised scope only.
 
 
-# Business logic & money — the bug a scanner never sees
+# Business logic & money - the bug a scanner never sees
 
 Business logic / race conditions are the hardest *reasoning* class to catch by scanning (Instacart coupon
 stacking, Upserve negative quantity, Shipt decimal overflow, Eternal/Zomato). They need two
-requests and an understanding of how the money moves — not a payload list.
+requests and an understanding of how the money moves - not a payload list.
 
 ## 1. Map the money flow
 
@@ -74,7 +74,7 @@ wallet going **up**.
 
 ## Gotchas
 
-- A gateway can deliver the webhook *before* the browser redirect returns — your "pending"
+- A gateway can deliver the webhook *before* the browser redirect returns - your "pending"
   flow must still be idempotent.
 - Decimal currency: `0.1 + 0.2` in float; use integer cents.
 - `Idempotency-Key` in a header is often ignored by the handler unless you show it is used.
